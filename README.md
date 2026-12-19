@@ -35,7 +35,7 @@ Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without
 
 ## Settings
 
-There are none. AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+One per player: *Player settings → AutoRadioSync → Don't sync this player* takes the player out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
 
 ## FAQ
 
@@ -46,7 +46,7 @@ About as much as today: a few seconds behind the live broadcast, set by Lyrion's
 All players listening to it hear the same short gap and stay in sync.
 
 **Can I exclude a player?**
-Not yet; see [#1](https://github.com/gitze/lms-autoradiosync/issues/1).
+Yes: tick *Don't sync this player* on its player settings page (see Settings).
 
 ## Help and feedback
 

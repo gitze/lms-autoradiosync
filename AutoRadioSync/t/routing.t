@@ -48,6 +48,9 @@ for my $name (qw(RaopBridge CastBridge UPnPBridge)) {
 my $pcp = $c->(); $pcp->{modelName} = 'SqueezeLite-pCP';
 is play($H, $pcp), 'relay', 'piCorePlayer is relayed';
 
+my $excluded = $c->(); $FakeLyrion::prefs{ $excluded->id }{exclude} = 1;
+is play($H, $excluded), 'direct', 'a player excluded on its settings page: as core';
+
 is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as core';
 is play($H, $c->(), type => 'aac'), 'relay', 'aac (ADTS) is relayed';
 is play($H, $c->(), type => 'ogg'), 'direct', 'ogg: as core';

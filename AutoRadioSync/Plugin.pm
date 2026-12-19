@@ -55,6 +55,8 @@ sub initPlugin {
 	if (main::WEBUI) {
 		require Plugins::AutoRadioSync::Settings;
 		Plugins::AutoRadioSync::Settings->new;
+		require Plugins::AutoRadioSync::PlayerSettings;
+		Plugins::AutoRadioSync::PlayerSettings->new;
 	}
 
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + TICK, \&_tick);
