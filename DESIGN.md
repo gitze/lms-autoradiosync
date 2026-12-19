@@ -40,7 +40,7 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 
 - **Players:** Squeezebox protocol only (Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP). All such players take part; per-player opt-out comes later (#1).
 - **Players in a sync group** (created by the user) are left alone and sync among themselves as before.
-- **Streams:** plain HTTP/HTTPS (ICY) MP3 streams without transcoding (including those reached via TuneIn, Radio Browser or favorites). AAC needs ADTS framing and comes next.
+- **Streams:** plain HTTP/HTTPS (ICY) MP3 and AAC (ADTS) streams without transcoding (including those reached via TuneIn, Radio Browser or favorites; TuneIn asks for AAC first).
 - **Fallback:** anything else (bridge players, HLS/DASH, plugin protocols, transcoded streams), or a station the relay cannot open, plays directly as today, just without sync. Radio must never fail because of the plugin.
 - **Station drop-out:** the relay reconnects (its listeners restart on a fresh connection). A station that fails at once, or sends no MP3, is played directly for 10 minutes.
 - **Lyrion 9.0 or newer.** License GPL-2.0.
@@ -57,7 +57,7 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 ## Plan
 
 1. ~~Spike~~ on a local Lyrion server in Docker with two squeezelite instances (done, see `spike/README.md`).
-2. ~~Build the relay~~ (done, MP3 only).
+2. ~~Build the relay~~ (done, MP3 and AAC).
 3. Listening test on the real server: running for hours with real players, incl. drift.
 
 ## Later
@@ -65,4 +65,3 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 - Per-player opt-out (#1)
 - Bridge players (UPnP/DLNA, Chromecast, AirPlay) (#3)
 - HLS/DASH and plugin-protocol stations (#4)
-- AAC (ADTS framing)

@@ -21,7 +21,7 @@ AutoRadioSync makes this invisible:
 
 - Lyrion Music Server 9.0 or newer
 - Squeezebox-protocol players: Squeezebox hardware (Touch, Radio, Boom, Classic, Transporter), squeezelite, piCorePlayer, SqueezeAMP
-- Internet radio stations streamed as MP3 over HTTP/HTTPS (many stations, including those from TuneIn, Radio Browser and your favorites); AAC comes next
+- Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser and your favorites)
 
 Everything else keeps playing exactly as today, just without sync:
 
