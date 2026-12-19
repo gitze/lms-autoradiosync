@@ -79,6 +79,34 @@ subtest 'a station the relay cannot fetch plays directly' => sub {
 	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets the station from core';
 };
 
+subtest 'a relayed song is live, so core retries it when it drops (core sets this only from headers it reads itself)' => sub {
+	my (undef, undef, $song) = relayed();
+	ok $song->isLive, 'live';
+};
+
+for my $drop (['ends', onBody => ()], ['is reset', onError => 'Connection reset by peer']) {
+	subtest "a station that $drop->[0] after playing a while: its streams end, core retries them through the relay" => sub {
+		my ($client, $s, $song) = relayed();
+		my $http = FakeLyrion::station_http();
+		$s->{station}{opened} -= 20;    # the station has run for 20 s
+		$http->{args}{ $drop->[1] }->($http, $drop->[2]);
+		is_deeply $client->{calls}, [], 'the player is not restarted: core rescans the URL then and stops while the station is down';
+		is $s->sysread(my $buf, 4096), 0, 'the stream ends, so core retries it (StreamingController::_RetryOrNext)';
+		is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'relay', 'not marked as failed';
+	};
+}
+
+subtest 'a station that is still down when core retries: core keeps retrying through the relay' => sub {
+	my ($client, $s, $song) = relayed();
+	$client->{streamingSong} = $song;
+	$song->{retryData} = { count => 1 };
+	my $http = FakeLyrion::station_http();
+	$http->{args}{onError}->($http, 'Connection refused');
+	is_deeply $client->{calls}, [], 'the player is not restarted';
+	is $s->sysread(my $buf, 4096), 0, 'the stream ends, so core retries it later (StreamingController::_willRetry)';
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'relay', 'not marked as failed';
+};
+
 subtest 'a station that sends no MP3 plays directly' => sub {
 	my ($client, $s) = relayed();
 	FakeLyrion::feed(FakeLyrion::station_http(), "\x00" x 70_000);

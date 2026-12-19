@@ -13,7 +13,7 @@ use Plugins::AutoRadioSync::Icy;
 
 use constant KEEP_SECONDS => 60;
 use constant CLOSE_AFTER  => 30;
-use constant RETRY_AFTER  => 10;    # a station that ran at least this long is reconnected when it drops
+use constant RETRY_AFTER  => 10;    # a station that ran at least this long is retried by core when it drops
 
 my $log = logger('plugin.autoradiosync');
 
@@ -60,12 +60,18 @@ sub _open {
 			$self->_append($audio);
 			return 1;
 		},
-		onError => sub { Plugins::AutoRadioSync::Plugin::fail($self, $_[1]) },
-		# a dropped connection: listeners restart, which opens the station again
-		onBody  => sub { Plugins::AutoRadioSync::Plugin::fail($self, 'ended', Time::HiRes::time() - $self->{opened} > RETRY_AFTER) },
+		onError => sub { $self->_dropped($_[1]) },
+		onBody  => sub { $self->_dropped('ended') },
 	});
 
 	return $self;
+}
+
+# core retries a dropped station like any radio stream, unless it failed at once (then it plays directly)
+sub _dropped {
+	my ($self, $why) = @_;
+	my $retrying = grep { my $song = $_->{client}->streamingSong; $song && $song->retryData } values %{ $self->{listeners} };
+	Plugins::AutoRadioSync::Plugin::fail($self, $why, $retrying || Time::HiRes::time() - $self->{opened} > RETRY_AFTER);
 }
 
 sub _append {

@@ -22,6 +22,8 @@ docker compose up -d --build
 ./lms.sh 02:00:00:00:00:01 status
 ```
 
+Local test station that can drop out: `http://radio:8000/live.mp3` (MP3 128k, ICY, noise, follows the wall clock like a live stream). `docker compose exec radio touch /tmp/down` takes it away (connections end, new ones are refused), `docker compose exec radio rm /tmp/down` brings it back.
+
 ## Limits
 
 - Both players share the host clock, so this measures start alignment and stalls, **not clock drift**. Drift needs real players with their own clocks.
@@ -58,6 +60,23 @@ Findings that shaped the code:
 - `measure.py` reported −1 ms as +23776 ms until its lag range was limited to the recording length.
 
 Not explained yet: one skip of 1.15 s (after 15 agreeing readings) left no trace in the audio, and the last reading of the run was −1447 ms (quality 0.80). Watch for this on real players.
+
+### Station drop-out (#8, test station above)
+
+| Case | Players afterwards | Offset after recovery |
+|---|---|---|
+| gone 5 s, after 25 s of play | both play again ~15 s after the drop (core retries after 5 and 10 s) | +0.8, +0.8, +7.2, +1.0, −0.2 ms (one −96 ms at quality 0.56) |
+| gone 75 s | both play again at core's 4th retry (~90 s) | −3.2 ms, stable (first reading +140 ms at quality 0.58) |
+| gone 330 s | core retries every 30 s, gives up after 5 min: both stop | – |
+| gone 5 s (or ~0 s), 5 s after the station opened | both stop, station played directly for 10 min | – |
+
+Without the plugin (players opted out) core behaves the same: back after ~15 s; stops when the drop comes in the first 10 s of play.
+
+Bugs found and fixed:
+
+- After a drop the plugin restarted its players (`playlist jump`). Core then rescans the URL, which fails while the station is down, and the players **stopped for good**. Now the relay's streams just end and core's own retry (`StreamingController::_RetryOrNext`, `_willRetry`) restarts them.
+- Core retries only songs it knows are live, and it learns that only from headers it reads itself. The relay now marks its songs live.
+- A retry that found the station still down marked it failed (played directly, unsynced, for 10 min), and a connection error (not a clean end) after a long run did too. Both now leave it to core's retry.
 
 ## Next
 

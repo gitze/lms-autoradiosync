@@ -74,14 +74,17 @@ my %failed;    # station url => time it could not be relayed
 # a station that failed recently is played the normal way
 sub failed { my $t = $failed{ $_[0] }; $t && Time::HiRes::time() - $t < FAILED_FOR }
 
-# the relay lost the station: restart its players, directly unless $retry (radio must not stop because of the plugin)
+# the relay lost the station (radio must not stop because of the plugin). $retry: its streams
+# just end, and core retries them like any radio stream that drops (StreamingController::_RetryOrNext,
+# _willRetry), which opens the station again. Otherwise its players restart and play it directly.
 sub fail {
 	my ($station, $why, $retry) = @_;
 	return if $station->{closed};    # a late callback of a station we closed ourselves
-	$log->warn("$station->{url}: $why, " . ($retry ? 'reconnecting' : 'playing it directly'));
-	$failed{ $station->{url} } = Time::HiRes::time() unless $retry;
+	$log->warn("$station->{url}: $why, " . ($retry ? 'core retries it' : 'playing it directly'));
 	my @clients = map { $_->{client} } values %{ $station->{listeners} };
-	$station->close;
+	$station->close;    # its streams end (ProtocolHandler::sysread)
+	return if $retry;
+	$failed{ $station->{url} } = Time::HiRes::time();
 	$_->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($_)]) for @clients;
 }
 

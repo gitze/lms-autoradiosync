@@ -15,3 +15,8 @@ services:
     depends_on: [lms]
     volumes:
       - ./out:/out
+
+  # local test station http://radio:8000/live.mp3 that can drop out (see radio/Dockerfile)
+  radio:
+    build: radio
+    init: true

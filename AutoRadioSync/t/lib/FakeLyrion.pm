@@ -44,6 +44,8 @@ sub duration     { $_[0]{duration} }
 sub currentTrack { $_[0] }
 sub content_type { $_[0]{type} }
 sub redir        { $_[0]{redir} }
+sub isLive       { $_[0]{isLive} = $_[1] if @_ > 1; $_[0]{isLive} }
+sub retryData    { $_[0]{retryData} }    # set while core retries a dropped stream
 
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }
@@ -97,6 +99,7 @@ sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }
 sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }
 sub execute          { push @{ $_[0]{calls} }, $_[1] }
 sub isPlaying        { $_[0]{paused} ? 0 : 1 }
+sub streamingSong    { $_[0]{streamingSong} }
 
 package FakeLyrion;
 
