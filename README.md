@@ -4,7 +4,7 @@
 
 A plugin for [Lyrion Music Server](https://lyrion.org) (formerly Logitech Media Server). Players that tune into the same radio station play in sync, automatically.
 
-> **Status: prototype, under test.** It works in the test setup and is being tried on a real server; not released yet. Watch the repository or check the [issues](https://github.com/gitze/lms-autoradiosync/issues) for progress.
+> **Status: beta (0.9).** It is tested on a real server, but expect rough edges. Please report what you find in the [issues](https://github.com/gitze/lms-autoradiosync/issues).
 
 ## Why
 
@@ -34,7 +34,18 @@ Everything else keeps playing exactly as today, just without sync:
 
 ## Installation
 
-Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without `t/`) into Lyrion's folder for manually installed plugins and restart Lyrion. For the Debian package that is `/var/lib/squeezeboxserver/Plugins/` (create it, owner `squeezeboxserver`); for the Docker image `/config/cache/Plugins/`. Settings → Plugins → AutoRadioSync lists the stations it relays and their players. To remove it, delete the folder and restart.
+1. In Lyrion, open *Settings → Manage Plugins*.
+2. At the bottom, under *Additional Repositories*, add this URL and click *Save Settings*:
+   ```
+   https://raw.githubusercontent.com/gitze/lms-autoradiosync/main/repo.xml
+   ```
+3. *Auto Radio Sync* now appears in the list of available plugins. Tick it, click *Save Settings* and restart Lyrion when asked.
+
+Updates show up in the same list. To remove the plugin, untick it there and restart.
+
+*Settings → Plugins → AutoRadioSync* lists the stations it relays and their players.
+
+**Manual install (for testing a development version):** copy the `AutoRadioSync` folder (without `t/`) into Lyrion's folder for manually installed plugins and restart Lyrion. For the Debian package that is `/var/lib/squeezeboxserver/Plugins/` (create it, owner `squeezeboxserver`); for the Docker image `/config/cache/Plugins/`. To remove it, delete the folder and restart.
 
 ## Settings
 
