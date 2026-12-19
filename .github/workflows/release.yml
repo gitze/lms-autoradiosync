@@ -33,7 +33,9 @@ jobs:
         run: |
           # the CHANGELOG section "## <version> ..." up to the next "## "
           awk -v v="$VERSION" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$VERSION" --notes-file notes.md
+          # 0.x versions are betas
+          pre=; [[ $VERSION == 0.* ]] && pre=--prerelease
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$VERSION" --notes-file notes.md $pre
 
       - name: Point repo.xml on the default branch at the new zip
         run: |

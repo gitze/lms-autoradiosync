@@ -69,7 +69,7 @@ The design was checked against the `public/9.0` branch of [LMS-Community/slimser
 1. Set the new version in `AutoRadioSync/install.xml` and add a section `## <version>` to `CHANGELOG.md`; commit both to `main`.
 2. Tag that commit `v<version>` (e.g. `v0.9.0`) and push the tag.
 
-The workflow `.github/workflows/release.yml` then stops if `install.xml` has another version, zips `AutoRadioSync/` without `t/`, attaches the zip to a GitHub release with the CHANGELOG section as notes, and sets version, url and sha in `repo.xml` on `main`. Lyrion installations that added the raw `repo.xml` as a repository offer the update.
+The workflow `.github/workflows/release.yml` then stops if `install.xml` has another version, zips `AutoRadioSync/` without `t/`, attaches the zip to a GitHub release (marked as a prerelease for 0.x versions) with the CHANGELOG section as notes, and sets version, url and sha in `repo.xml` on `main`. Lyrion installations that added the raw `repo.xml` as a repository offer the update.
 
 ## Issues and labels
 
