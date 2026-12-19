@@ -17,10 +17,17 @@ use Plugins::AutoRadioSync::Station;
 
 sub remoteUrl { my $u = $_[-1]; $u =~ s{^arsync://}{http://}; $u }
 
+# load balancers redirect each player to another server: the station is the URL before the redirect
+sub stationUrl {
+	my ($song, $url) = @_;
+	my $track = $song && $song->currentTrack;
+	return ($track && $track->can('redir') && $track->redir) || remoteUrl($url);
+}
+
 sub new {
 	my ($class, $args) = @_;
 	my $client  = $args->{client};
-	my $station = Plugins::AutoRadioSync::Station->get(remoteUrl($args->{url}));
+	my $station = Plugins::AutoRadioSync::Station->get(stationUrl($args->{song}, $args->{url}));
 
 	my $self = bless Symbol::gensym(), $class;
 	%$self = (

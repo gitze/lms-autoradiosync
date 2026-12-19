@@ -43,6 +43,7 @@ sub streamUrl    { $_[0]{url} }
 sub duration     { $_[0]{duration} }
 sub currentTrack { $_[0] }
 sub content_type { $_[0]{type} }
+sub redir        { $_[0]{redir} }
 
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }

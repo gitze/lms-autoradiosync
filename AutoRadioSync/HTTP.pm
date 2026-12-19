@@ -19,7 +19,7 @@ sub relays {
 	return 0 if $song->duration;         # not live
 	return 0 unless ($song->currentTrack->content_type || '') eq 'mp3';    # shortcut: MP3 framing only, AAC later
 	return 0 unless ($song->streamUrl || '') =~ m{^https?://}i;
-	return !Plugins::AutoRadioSync::Plugin::failed($song->streamUrl);
+	return !Plugins::AutoRadioSync::Plugin::failed(Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl));
 }
 
 sub canDirectStreamSong {

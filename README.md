@@ -4,7 +4,7 @@
 
 A plugin for [Lyrion Music Server](https://lyrion.org) (formerly Logitech Media Server). Players that tune into the same radio station play in sync, automatically.
 
-> **Status: in development, not usable yet.** The design is settled ([DESIGN.md](DESIGN.md)); the first prototype is being built. Watch the repository or check the [issues](https://github.com/gitze/lms-autoradiosync/issues) for progress.
+> **Status: prototype, under test.** It works in the test setup and is being tried on a real server; not released yet. Watch the repository or check the [issues](https://github.com/gitze/lms-autoradiosync/issues) for progress.
 
 ## Why
 
@@ -21,7 +21,7 @@ AutoRadioSync makes this invisible:
 
 - Lyrion Music Server 9.0 or newer
 - Squeezebox-protocol players: Squeezebox hardware (Touch, Radio, Boom, Classic, Transporter), squeezelite, piCorePlayer, SqueezeAMP
-- Internet radio stations streamed as MP3 or AAC (most stations, including those from TuneIn, Radio Browser and your favorites)
+- Internet radio stations streamed as MP3 over HTTP/HTTPS (many stations, including those from TuneIn, Radio Browser and your favorites); AAC comes next
 
 Everything else keeps playing exactly as today, just without sync:
 
@@ -31,7 +31,7 @@ Everything else keeps playing exactly as today, just without sync:
 
 ## Installation
 
-Not installable yet: the repository does not contain working plugin code. Once released, AutoRadioSync will be installable from Lyrion's plugin settings.
+Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without `t/`) into the `Plugins` folder of Lyrion's cache directory (for the Debian package: `/var/lib/squeezeboxserver/cache/Plugins/`) and restart Lyrion. Settings → Plugins → AutoRadioSync lists the stations it relays and their players. To remove it, delete the folder and restart.
 
 ## Settings
 

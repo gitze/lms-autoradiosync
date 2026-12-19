@@ -26,7 +26,8 @@ The first idea (v1, commit `2001c5d`, never tested) put players on the same stat
   - position: `playPoint` (STMt jiffies + elapsed), requested more often via `requestStatus`
   - drift correction: `skipAhead` / `pauseForInterval`
 - **Each player's existing sync settings apply** exactly as in a Lyrion sync group: `maintainSync`, `minSyncAdjust`, `startDelay`, `playDelay`, `packetLatency`. With `maintainSync` off the player starts aligned but is not corrected afterwards.
-- **Serving bytes:** a protocol handler of the plugin provides the stream itself (`sysread` from the ring buffer) and returns false from `canDirectStream` so the bytes always pass through the server.
+- **Serving bytes:** the plugin registers its own handlers for `http`/`https` (subclasses of core's). For a relayed stream `canDirectStreamSong` returns false and `new` returns a stream object that `sysread`s from the ring buffer; for everything else both defer to core. Core's handlers are restored on shutdown.
+- **Start:** a new listener starts on the MP3 frame at the reference listener's position plus 0.3 s (its start-up time); the first listener starts `bufferSecs` + 1 s behind live. The correction loop removes the rest.
 - **Joining** a station is silent for the others; there is no on-device message.
 - **Pause, then play:** the player jumps back to the current position of the station (radio semantics, no timeshift).
 - **Closing:** a station stays open for 30 s after its last listener leaves (zapping back is instant). Fixed in code, no setting.
@@ -39,26 +40,29 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 
 - **Players:** Squeezebox protocol only (Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP). All such players take part; per-player opt-out comes later (#1).
 - **Players in a sync group** (created by the user) are left alone and sync among themselves as before.
-- **Streams:** plain HTTP/ICY MP3 and AAC streams without transcoding (including those reached via TuneIn, Radio Browser or favorites).
+- **Streams:** plain HTTP/HTTPS (ICY) MP3 streams without transcoding (including those reached via TuneIn, Radio Browser or favorites). AAC needs ADTS framing and comes next.
 - **Fallback:** anything else (bridge players, HLS/DASH, plugin protocols, transcoded streams), or a station the relay cannot open, plays directly as today, just without sync. Radio must never fail because of the plugin.
-- **Station drop-out:** the relay reconnects; all listeners hear the same short gap and stay in sync.
+- **Station drop-out:** the relay reconnects (its listeners restart on a fresh connection). A station that fails at once, or sends no MP3, is played directly for 10 minutes.
 - **Lyrion 9.0 or newer.** License GPL-2.0.
 
-## Open risks (to be settled by the spike)
+## Risks: what the spike settled
 
-- Without a sync group the controller autostarts playback once the buffer threshold is reached and never calls `startAt`. The plugin has to control the start time through how fast it hands out bytes, or send `strm p`/`u` itself; whether that confuses the controller's state machine is unchecked.
-- On players with `accuratePlayPoints` = 0 the averaged play point is only maintained for synced players; the plugin has to average `getPlayPointData` itself.
-- Whether squeezelite reports accurate play points (`AccuratePlayPoints=1`) is not verified.
-- `skipAhead` / `pauseForInterval` on a live stream drop or delay audio; fine for small corrections, audible for large ones.
+- **Start time:** no `startAt` needed. The start position comes from *which byte* a listener gets first, not from *when* it starts; the loop corrects the start-up time.
+- **Play points:** the plugin reads the raw last STAT (`Squeezebox2::playPoint`), which Lyrion keeps for unsynced players too. Single readings can be off by seconds in bursts while the audio is fine, so the loop acts only on three readings in a row that agree within 30 ms, and ignores readings from before the stream started, from paused players and from players whose output buffer is nearly empty.
+- **ICY metadata:** `Slim::Networking::Async::HTTP` always asks for it (`Icy-Metadata: 1`); the relay strips it, otherwise players decode it as audio (+70 … +220 ms errors).
+- **Large offsets** (> 10 s, e.g. after a stall): the player restarts its stream at the others' position.
+- **Core stops a stream like a socket** (`Select::removeRead` reads `${*$fh}{...}`), so the stream object is a glob.
+- **Still open:** clock drift between real players (the spike's players share one clock), and how audible `skipAhead`/`pauseForInterval` are on real hardware.
 
 ## Plan
 
-1. **Spike** on a local Lyrion server in Docker with two squeezelite instances without audio output: control the start time without a group, then measure the offset over hours via play points, compared with a real Lyrion sync group.
-2. Build the relay properly if the spike meets the success criterion; otherwise revisit the architecture (v1 is in the git history).
-3. Listening test on the real server at the end.
+1. ~~Spike~~ on a local Lyrion server in Docker with two squeezelite instances (done, see `spike/README.md`).
+2. ~~Build the relay~~ (done, MP3 only).
+3. Listening test on the real server: running for hours with real players, incl. drift.
 
 ## Later
 
 - Per-player opt-out (#1)
 - Bridge players (UPnP/DLNA, Chromecast, AirPlay) (#3)
 - HLS/DASH and plugin-protocol stations (#4)
+- AAC (ADTS framing)

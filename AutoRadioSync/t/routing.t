@@ -44,10 +44,19 @@ is play($H, $pcp), 'relay', 'piCorePlayer is relayed';
 is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as core';
 is play($H, $c->(), type => 'aac'), 'direct', 'aac: as core for now';
 
+subtest 'players redirected to different servers of one station share a relay' => sub {
+	my @s = map {
+		my $song = FakeLyrion::Song->new(url => "http://node-$_.radio.test/live", redir => 'http://radio.test/lb');
+		$H->new({ url => $song->streamUrl, client => $c->(), song => $song, transcoder => { command => '-' } });
+	} 1, 2;
+	is $s[0]{station}, $s[1]{station}, 'one station';
+	is $s[0]{station}{url}, 'http://radio.test/lb', 'fetched from the URL the user chose';
+};
+
 # a relayed player and its stream
 sub relayed {
 	my $client = $c->();
-	my $song = FakeLyrion::Song->new(url => 'http://radio.test/fail' . ++$n);
+	my $song = FakeLyrion::Song->new(url => 'http://node.radio.test/fail' . ++$n, redir => "http://radio.test/fail$n");
 	my $s = $H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
 	return ($client, $s, $song);
 }
@@ -56,7 +65,7 @@ subtest 'a station the relay cannot fetch plays directly' => sub {
 	my ($client, $s, $song) = relayed();
 	FakeLyrion::station_http()->{args}{onError}->(FakeLyrion::station_http(), 'connect timed out');
 	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
-	is play($H, $client, url => $song->streamUrl), 'direct', '... and now gets the station from core';
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets the station from core';
 };
 
 subtest 'a station that sends no MP3 plays directly' => sub {
