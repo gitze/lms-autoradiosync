@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Local test station for drop-out tests: http://radio:8000/live.mp3 (MP3 128k CBR, ICY).
+http://radio:8000/plain.mp3 is the same without any ICY header or metadata.
 
 Plays /noise.mp3 in a loop at real-time speed. The position follows the wall clock,
 so a restarted server goes on "live". While /tmp/down exists the server is gone:
@@ -23,11 +24,13 @@ class Station(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
     def do_GET(self):
-        icy = self.headers.get("Icy-MetaData") == "1"
+        plain = self.path.startswith("/plain")
+        icy = self.headers.get("Icy-MetaData") == "1" and not plain
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
-        self.send_header("icy-br", "128")
-        self.send_header("icy-name", "Spike test radio")
+        if not plain:
+            self.send_header("icy-br", "128")
+            self.send_header("icy-name", "Spike test radio")
         if icy:
             self.send_header("icy-metaint", str(METAINT))
         self.end_headers()
