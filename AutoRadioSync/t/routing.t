@@ -117,4 +117,90 @@ subtest 'a player that joins later gets the current title right away' => sub {
 	is_deeply $FakeLyrion::titles[-1], [$late->id, "StreamTitle='A - B';"], 'title sent to the new player';
 };
 
+subtest 'a title parser that dies costs no audio and no other player its title' => sub {
+	# seen in the spike: core's RadioArtwork dies on a plugin URL (URI->host on spikeradio://)
+	my ($first, $s) = relayed();
+	my $second = $c->();
+	$H->new({ url => $s->{station}{url}, client => $second, song => FakeLyrion::Song->new(url => $s->{station}{url}), transcoder => { command => '-' } });
+	@FakeLyrion::titles = ();
+	no warnings 'redefine';
+	local *Slim::Player::Protocols::HTTP::parseMetadata = sub { die "Can't locate object method host\n" if $_[1] == $first; push @FakeLyrion::titles, $_[1]->id };
+	FakeLyrion::feed(FakeLyrion::station_http(), "x" x 1000 . chr(2) . "StreamTitle='A - B';" . "\0" x 12 . "y" x 500, 'icy-metaint' => 1000);
+	is $s->{station}{total}, 1500, 'all audio reaches the relay';
+	is_deeply \@FakeLyrion::titles, [$second->id], 'the other player gets the title';
+};
+
+subtest 'a player still starts when the title parser dies as it joins' => sub {
+	my ($first, $s) = relayed();
+	FakeLyrion::feed(FakeLyrion::station_http(), "x" x 1000 . chr(2) . "StreamTitle='A - B';" . "\0" x 12, 'icy-metaint' => 1000);
+	no warnings 'redefine';
+	local *Slim::Player::Protocols::HTTP::parseMetadata = sub { die "Can't locate object method host\n" };
+	my $late = eval { $H->new({ url => $s->{station}{url}, client => $c->(), song => FakeLyrion::Song->new(url => $s->{station}{url}), transcoder => { command => '-' } }) };
+	isa_ok $late, $RELAY;
+};
+
+# a plugin with its own scheme that resolves to a plain stream and leaves the connection to core (like SverigesRadio)
+package Plugins::FakeRadio::ProtocolHandler {
+	our @ISA = ('Slim::Player::Protocols::HTTPS');
+	sub new { 'plugin stream' }
+	sub canDirectStreamSong { 0 }
+}
+
+subtest 'a live station of a plugin on core HTTPS is relayed' => sub {
+	my $W = Plugins::AutoRadioSync::HTTP::wrap('Plugins::FakeRadio::ProtocolHandler');
+	my $song = FakeLyrion::Song->new(url => 'https://cdn.test/sr132.mp3?token=' . ++$n, track => 'fakeradio://live/132');
+	my $s = $W->new({ url => 'fakeradio://live/132', client => $c->(), song => $song, transcoder => { command => '-' } });
+	isa_ok $s, $RELAY;
+	is $s->{station}{url}, 'fakeradio://live/132', 'the station is the plugin URL, whatever it resolves to';
+	is FakeLyrion::station_http()->{args}{request}->uri, $song->streamUrl, '... fetched from the resolved stream';
+};
+
+subtest 'everything else of such a plugin plays as the plugin does' => sub {
+	my $W = Plugins::AutoRadioSync::HTTP::wrap('Plugins::FakeRadio::ProtocolHandler');
+	is play($W, $c->(), track => 'fakeradio://show/7', duration => 3600), 'plugin stream', 'a programme on demand';
+	is play($W, $c->(), track => 'fakeradio://live/1', type => 'ogg'), 'plugin stream', 'ogg';
+};
+
+# like PlanetRadio: the format comes from the plugin (formatOverride), and some stations are HLS playlists
+package Plugins::PlanetLike::ProtocolHandler {
+	our @ISA = ('Slim::Player::Protocols::HTTPS');
+	sub new { 'plugin stream' }
+	sub formatOverride { $_[1]->streamUrl =~ /\.m4a/ ? 'mp4' : 'aac' }
+	sub canDirectStreamSong { 0 }
+}
+
+subtest 'what a plugin says it plays decides, as in Song::open' => sub {
+	my $W = Plugins::AutoRadioSync::HTTP::wrap('Plugins::PlanetLike::ProtocolHandler');
+	is play($W, $c->(), track => 'planetlike://kiss', handler => $W, url => 'https://cdn.test/kiss.aac'), 'relay', 'aac';
+	is play($W, $c->(), track => 'planetlike://kiss', handler => $W, url => 'https://cdn.test/kiss.m4a'), 'plugin stream', 'mp4 (not ADTS)';
+	is play($W, $c->(), track => 'planetlike://absolute', handler => $W, url => 'https://cdn.test/abs/playlist.m3u8'), 'plugin stream', 'an HLS playlist';
+};
+
+# keeps its own state on the connection: core calls these on the plugin's stream object, the relay would not
+package Plugins::TimesLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub readMetaData {} }
+package Plugins::VirginLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub close {} }
+package Plugins::BBCLike::ProtocolHandler { our @ISA = ('IO::Handle'); }
+
+for my $h (qw(Plugins::TimesLike::ProtocolHandler Plugins::VirginLike::ProtocolHandler Plugins::BBCLike::ProtocolHandler Slim::Player::Protocols::HTTP)) {
+	is Plugins::AutoRadioSync::HTTP::wrap($h), undef, "$h is left alone";
+}
+
+subtest 'at startup the relay goes in front of each such plugin, and out again at shutdown' => sub {
+	my $PH = 'Slim::Player::ProtocolHandlers';
+	$PH->registerHandler(fakeradio => 'Plugins::FakeRadio::ProtocolHandler');
+	$PH->registerHandler(timeslike => 'Plugins::TimesLike::ProtocolHandler');
+	$PH->registerHandler(lazyradio => 'Plugins::LazyRadio::ProtocolHandler');
+	$PH->registerHandler(db => 1);    # core has non-class entries too
+	Plugins::AutoRadioSync::Plugin->postinitPlugin;
+	ok $PH->handlerForProtocol('lazyradio')->isa('Plugins::LazyRadio::ProtocolHandler') && $PH->handlerForProtocol('lazyradio') ne 'Plugins::LazyRadio::ProtocolHandler',
+		'a plugin handler not loaded yet is loaded and relayed too';
+	my $w = $PH->handlerForProtocol('fakeradio');
+	isnt $w, 'Plugins::FakeRadio::ProtocolHandler', 'fakeradio:// goes through the relay';
+	ok $w->isa('Plugins::FakeRadio::ProtocolHandler'), '... and stays the plugin for everything else';
+	ok eval "use $w (); 1", '... and loads the way core loads handlers (tryModuleLoad)' or diag $@;
+	is $PH->handlerForProtocol('timeslike'), 'Plugins::TimesLike::ProtocolHandler', 'timeslike:// as before';
+	Plugins::AutoRadioSync::Plugin->shutdownPlugin;
+	is $PH->handlerForProtocol('fakeradio'), 'Plugins::FakeRadio::ProtocolHandler', 'the plugin\'s handler is back at shutdown';
+};
+
 done_testing;

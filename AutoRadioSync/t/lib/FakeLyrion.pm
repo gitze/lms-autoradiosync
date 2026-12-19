@@ -13,7 +13,7 @@ BEGIN {
 	$INC{$_} = 1 for qw(
 		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
 		Slim/Utils/Log.pm Slim/Utils/Prefs.pm Slim/Utils/Timers.pm Slim/Networking/Async/HTTP.pm
-		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm Slim/Control/Request.pm
+		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm Slim/Control/Request.pm Slim/Music/Info.pm
 	);
 }
 
@@ -25,9 +25,15 @@ no warnings 'once';
 our (@http, %prefs, @titles);
 
 package Slim::Plugin::Base;          sub initPlugin {}
-package Slim::Player::ProtocolHandlers; sub registerHandler {} sub handlerForProtocol {}
+package Slim::Player::ProtocolHandlers;
+my %handlers;
+sub registerHandler    { $handlers{ $_[1] } = $_[2] }
+sub handlerForProtocol { $handlers{ $_[1] } }
+sub registeredHandlers { keys %handlers }
+sub loadHandler        { my $c = $handlers{ $_[1] }; eval "use $c ()" if $c && $c =~ /::/; $c }    # as core: tryModuleLoad
 package Slim::Player::Squeezebox2;   sub playPoint { $_[0]->{pp} }
 package Slim::Player::Source;        sub playingSongIndex { 0 }
+package Slim::Music::Info;           sub isPlaylist { $_[0] =~ /\.m3u8?\b/ }    # PlayHLS registers m3u8 as a playlist type
 
 # core's own HTTP handler: what the player gets when the plugin stays out of the way
 package Slim::Player::Protocols::HTTP;
@@ -40,10 +46,12 @@ our @ISA = ('Slim::Player::Protocols::HTTP');
 package FakeLyrion::Song;
 sub new          { my ($c, %a) = @_; bless { duration => 0, type => 'mp3', %a }, $c }
 sub streamUrl    { $_[0]{url} }
+sub url          { $_[0]{track} // $_[0]{url} }    # the track's own URL; a plugin's scheme resolves to streamUrl
 sub duration     { $_[0]{duration} }
 sub currentTrack { $_[0] }
 sub content_type { $_[0]{type} }
 sub redir        { $_[0]{redir} }
+sub currentTrackHandler { $_[0]{handler} // 'Slim::Player::Protocols::HTTP' }
 
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }

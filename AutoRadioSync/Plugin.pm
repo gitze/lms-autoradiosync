@@ -63,6 +63,19 @@ sub initPlugin {
 	Slim::Control::Request::subscribe(\&_onResume, [['playlist'], ['pause']]);
 }
 
+# after every plugin's initPlugin: stations of plugins with their own scheme on core's HTTP(S) handler
+sub postinitPlugin {
+	for my $proto (Slim::Player::ProtocolHandlers->registeredHandlers) {
+		my $h = Slim::Player::ProtocolHandlers->handlerForProtocol($proto);
+		next unless $h && $h =~ /::/ && $h !~ /^(?:Slim|Plugins::AutoRadioSync)::/;
+		Slim::Player::ProtocolHandlers->loadHandler($proto);    # core loads handlers on first use
+		my $w = Plugins::AutoRadioSync::HTTP::wrap($h) or next;
+		$log->info("relaying live stations of $proto:// ($h)");
+		$core{$proto} = $h;
+		Slim::Player::ProtocolHandlers->registerHandler($proto => $w);
+	}
+}
+
 sub shutdownPlugin {
 	Slim::Utils::Timers::killTimers(undef, \&_tick);
 	Slim::Control::Request::unsubscribe(\&_onResume);
