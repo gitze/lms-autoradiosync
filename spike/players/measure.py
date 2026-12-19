@@ -28,7 +28,7 @@ def offset_ms(left, right, max_ms=30000):
         return None, 0.0
     n = 1 << (len(left) + len(right)).bit_length()
     corr = np.fft.irfft(np.fft.rfft(right, n) * np.conj(np.fft.rfft(left, n)), n)
-    max_lag = int(max_ms / 1000 * RATE)
+    max_lag = min(int(max_ms / 1000 * RATE), len(left) - 1)    # beyond that, positive and negative lags overlap in corr
     lags = np.concatenate([corr[:max_lag + 1], corr[-max_lag:]])
     idx = int(np.argmax(lags))
     lag = idx if idx <= max_lag else idx - len(lags)
