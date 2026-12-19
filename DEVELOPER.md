@@ -4,7 +4,7 @@ For people who want to work on AutoRadioSync themselves. What the plugin does fo
 
 ## Current state
 
-There is no plugin code yet, only the plugin metadata. The first idea (v1, Lyrion sync groups) was dropped and removed; it is still in the git history (commit `2001c5d`). Next is a spike for the station relay described in DESIGN.md: can the start time of an ungrouped player be controlled, and how accurate do two players stay over hours.
+Beta 0.9: the station relay from DESIGN.md runs on a real server with Squeezebox-protocol players and AirPlay bridge players and keeps them within a few milliseconds. What is planned for 0.9 and 1.0 is in the [milestones](https://github.com/gitze/lms-autoradiosync/milestones). Design decisions that were open for discussion are in `docs/adr/`. The first idea (v1, Lyrion sync groups) was dropped; it is still in the git history (commit `2001c5d`).
 
 ## Repository layout
 
@@ -12,10 +12,19 @@ There is no plugin code yet, only the plugin metadata. The first idea (v1, Lyrio
 AutoRadioSync/          the plugin, copied as-is into Lyrion's Plugins folder
   install.xml           plugin metadata (id, version, min. Lyrion version)
   strings.txt           UI strings (EN, DE), tab-indented
-  Plugin.pm             entry point: Plugins::AutoRadioSync::Plugin (to come)
-  t/                    tests with fake Lyrion classes (to come)
-docs/                   logo, agent configuration
+  Plugin.pm             entry point: registers the handlers, joins players, alignment loop (_tick)
+  HTTP.pm, HTTPS.pm     protocol handlers: decide per player and song whether the relay plays it
+  Station.pm            one connection per station, ring buffer, frame index (station time)
+  ProtocolHandler.pm    the stream a relayed player reads from the ring buffer
+  Align.pm              offset → correction (pause, skip, restart)
+  Icy.pm                ICY title metadata
+  Settings.pm, PlayerSettings.pm, HTML/   admin page and player settings page
+  t/                    tests; t/lib/FakeLyrion.pm fakes the Lyrion classes the plugin uses
+docs/adr/               architecture decision records
+spike/                  Docker setup that measures the real offset of two players
 DESIGN.md               architecture and decisions
+CHANGELOG.md            changes per version
+repo.xml                plugin repository file (written by the release workflow)
 ```
 
 ## How Lyrion loads the plugin
@@ -44,7 +53,7 @@ Players: squeezelite instances pointed at the dev server (`squeezelite -s <host>
 
 ## Logging
 
-The plugin logs to the category `plugin.autoradiosync` (default level WARN). Raise it under *Settings → Advanced → Logging*; the log is at `.lms-config/logs/server.log` in the setup above.
+The plugin logs to the category `plugin.autoradiosync` (default level WARN). Raise it under *Settings → Logging*, or until the next restart with the CLI command `debug plugin.autoradiosync INFO`. At INFO every join (`joins … at … s`) and every correction (`… is ±N ms vs <reference>: pause|skip|restart`) is logged. The log is at `.lms-config/logs/server.log` in the setup above.
 
 ## Tests
 
@@ -52,7 +61,7 @@ The plugin logs to the category `plugin.autoradiosync` (default level WARN). Rai
 prove AutoRadioSync/t
 ```
 
-Tests fake the few Lyrion classes the plugin touches, so they run without a server; the removed v1 tests (commit `2001c5d`, `AutoRadioSync/t/plugin.t`) show the approach. New logic needs a test; behaviour on real players is checked against the Docker setup.
+Tests fake the few Lyrion classes the plugin touches (`t/lib/FakeLyrion.pm`), so they run without a server; besides Perl they need `HTTP::Message` (Debian: `libhttp-message-perl`), which Lyrion ships. GitHub Actions runs them on every push. New logic needs a test; behaviour on real players is checked in the [spike](spike/README.md).
 
 ## Lyrion source
 

@@ -43,13 +43,15 @@ Everything else keeps playing exactly as today, just without sync:
 
 Updates show up in the same list. To remove the plugin, untick it there and restart.
 
-*Settings → Plugins → AutoRadioSync* lists the stations it relays and their players.
+*Settings → Auto Radio Sync* lists the stations it relays and their players.
 
 **Manual install (for testing a development version):** copy the `AutoRadioSync` folder (without `t/`) into Lyrion's folder for manually installed plugins and restart Lyrion. For the Debian package that is `/var/lib/squeezeboxserver/Plugins/` (create it, owner `squeezeboxserver`); for the Docker image `/config/cache/Plugins/`. To remove it, delete the folder and restart.
 
 ## Settings
 
-*Settings → Plugins → AutoRadioSync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → AutoRadioSync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+
+The same page shows, for each station, the players listening to it: one is the reference, the others show their averaged offset from it in milliseconds (+ ahead, − behind) and how often they were corrected. A few milliseconds are normal; each player usually needs one or two corrections when it joins and none after that.
 
 AirPlay speakers need no start delay: AutoRadioSync allows for the AirPlay bridge's 1 s read-ahead itself. If a speaker still sounds slightly out of step, adjust its *Player Audio Delay*.
 
@@ -59,10 +61,13 @@ AirPlay speakers need no start delay: AutoRadioSync allows for the AirPlay bridg
 About as much as today: a few seconds behind the live broadcast, set by Lyrion's existing buffer setting.
 
 **What happens if the station drops out?**
-All players listening to it hear the same short gap and stay in sync.
+All players listening to it stop at the same moment. Lyrion reconnects as it does for any radio station (after 5, 10 and 15 s, then every 30 s for up to 5 minutes), and the players come back in sync.
 
 **Can I exclude a player?**
-Yes: untick it on the AutoRadioSync settings page (see Settings).
+Yes: untick it on the Auto Radio Sync settings page (see Settings).
+
+**Two players still sound out of step. What can I send you?**
+A screenshot of the Auto Radio Sync settings page and the server log with more detail: set *Settings → Logging → plugin.autoradiosync* to *Info*, play for a minute, and attach `server.log` to an [issue](https://github.com/gitze/lms-autoradiosync/issues). Say which player types they are.
 
 ## Help and feedback
 
