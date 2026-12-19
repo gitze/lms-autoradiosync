@@ -59,7 +59,7 @@ sub import { no strict 'refs'; *{ caller() . '::preferences' } = sub { bless {},
 sub client { my ($self, $c) = @_; bless { c => $c }, 'FakeLyrion::ClientPrefs' }
 sub get    { $FakeLyrion::prefs{server}{$_[1]} // { bufferSecs => 3 }->{$_[1]} }
 package FakeLyrion::ClientPrefs;
-sub get { my ($self, $k) = @_; $FakeLyrion::prefs{ $self->{c}->id }{$k} // { maintainSync => 1, minSyncAdjust => 10, playDelay => 0 }->{$k} }
+sub get { my ($self, $k) = @_; $FakeLyrion::prefs{ $self->{c}->id }{$k} // { maintainSync => 1, minSyncAdjust => 10, playDelay => 0, startDelay => 0 }->{$k} }
 
 package Slim::Utils::Timers;
 our %timers;

@@ -67,6 +67,22 @@ subtest 'a new listener starts on a frame just ahead of where the others play' =
 	is ord substr($audio, 4, 1), 90, 'first frame is frame 90';
 };
 
+subtest 'a player with a start delay starts that much further ahead' => sub {
+	my $url = 'arsync://radio.test/startdelay';
+	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(sd1 sd2);
+	$FakeLyrion::prefs{sd2}{startDelay} = 200;    # ms, the player's own sync setting
+
+	my $s1 = $PH->new({ url => $url, client => $p1 });
+	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 200), 'icy-br' => 128);
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+
+	# 2.0 s + 0.3 s lead + 0.2 s start delay = byte 40000, inside frame 96: starts on frame 97
+	my $audio = FakeLyrion::drain($PH->new({ url => $url, client => $p2 }));
+	is ord substr($audio, 4, 1), 97, 'first frame is frame 97';
+};
+
 subtest 'players never get ICY metadata' => sub {
 	my $url  = 'arsync://radio.test/icy';
 	my $s    = $PH->new({ url => $url, client => FakeLyrion::Client->new('m1') });

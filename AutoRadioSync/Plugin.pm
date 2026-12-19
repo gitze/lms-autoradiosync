@@ -94,6 +94,7 @@ sub position {
 	# running dry: it is about to stall, and squeezelite extrapolates elapsed through a stall
 	return if ($client->outputBufferFullness || 0) < MIN_OUTPUT;
 
+	# packetLatency is already in the play point (core's jiffiesToTimestamp); playDelay is the player's output delay
 	my $apparentStart = $pp->[1] + ($prefs->client($client)->get('playDelay') || 0) / 1000;
 	main::DEBUGLOG && $log->is_debug && $log->debug(sprintf("%s pp: age=%.3f elapsed=%.3f start=%.3f -> pos=%.3f",
 		$client->name, $now - $pp->[0], $pp->[2], $stream->{start} / $stream->{station}{bps},
@@ -123,10 +124,12 @@ sub startByte {
 		return $byte > $station->{base} ? $byte : $station->{base};
 	}
 
-	my $byte = int(($pos + LEAD) * $station->{bps});
+	# like a sync group's start: a player with a known start delay is sent off that much earlier
+	my $lead = LEAD + ($prefs->client($client)->get('startDelay') || 0) / 1000;
+	my $byte = int(($pos + $lead) * $station->{bps});
 	$byte = $station->{base}  if $byte < $station->{base};
 	$byte = $station->{total} if $byte > $station->{total};
-	main::INFOLOG && $log->info(sprintf("%s joins %s at %.3f s", $client->name, $station->{url}, $pos + LEAD));
+	main::INFOLOG && $log->info(sprintf("%s joins %s at %.3f s", $client->name, $station->{url}, $pos + $lead));
 	return $byte;
 }
 
