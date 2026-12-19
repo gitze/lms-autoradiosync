@@ -102,6 +102,6 @@ sub close {
 
 sub opened        { 0 }
 sub contentType   { 'mp3' }
-sub bitrate       { $_[0]->{station}{bps} * 8 }
+sub bitrate       { $_[0]->{station}->kbps * 1000 }
 
 1;

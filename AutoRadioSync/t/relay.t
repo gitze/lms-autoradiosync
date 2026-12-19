@@ -131,6 +131,19 @@ subtest 'a station that announces the wrong bitrate: the start still matches' =>
 	is ord substr($audio, 4, 1), 90, 'first frame is frame 90';
 };
 
+subtest 'a 320 kbit/s station without icy-br keeps about a minute in its buffer' => sub {
+	my $s = FakeLyrion::tune('http://radio.test/nobr', FakeLyrion::Client->new('nb'));
+	my $http = FakeLyrion::station_http();
+	# 320 kbit/s, 44.1 kHz: 1044-byte frames of 26.12 ms; 2700 frames = 70.5 s, fed in 1 s chunks
+	my $f320 = sub { join '', map { pack('C4', 0xFF, 0xFB, 0xE0, 0x64) . chr($_ % 256) x 1040 } @_ };
+	FakeLyrion::feed($http, $f320->($_ * 38 + 1 .. $_ * 38 + 38)) for 0 .. 70;
+
+	my $st = $s->{station};
+	my $kept = $st->liveTime - $st->timeAt($st->byteAt(0));
+	cmp_ok $kept, '>', 55, 'more than 55 s in the buffer';
+	cmp_ok $kept, '<=', 61, '... and not much more than a minute';
+};
+
 subtest 'players never get ICY metadata' => sub {
 	my $url  = 'http://radio.test/icy';
 	my $s    = FakeLyrion::tune($url, FakeLyrion::Client->new('m1'));
