@@ -1,0 +1,8 @@
+[% PROCESS settings/header.html %]
+
+	[% WRAPPER setting title="PLUGIN_AUTORADIOSYNC_EXCLUDE" desc="PLUGIN_AUTORADIOSYNC_EXCLUDE_DESC" %]
+		<input type="checkbox" name="pref_exclude" id="pref_exclude" value="1" [% IF prefs.pref_exclude %]checked="checked"[% END %] class="stdedit" />
+		<label for="pref_exclude">[% "PLUGIN_AUTORADIOSYNC_EXCLUDE" | string %]</label>
+	[% END %]
+
+[% PROCESS settings/footer.html %]

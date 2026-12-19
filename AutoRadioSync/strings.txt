@@ -29,3 +29,11 @@ PLUGIN_AUTORADIOSYNC_CLOSING
 PLUGIN_AUTORADIOSYNC_NONE
 	DE	Im Moment wird kein Sender weitergeleitet.
 	EN	No station is being relayed right now.
+
+PLUGIN_AUTORADIOSYNC_EXCLUDE
+	DE	Diesen Player nicht synchronisieren
+	EN	Don't sync this player
+
+PLUGIN_AUTORADIOSYNC_EXCLUDE_DESC
+	DE	Der Player spielt Radio dann direkt, wie ohne Plugin. Gilt ab dem nächsten Start eines Senders.
+	EN	The player then plays radio directly, as without the plugin. Takes effect the next time a station starts.

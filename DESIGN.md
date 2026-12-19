@@ -38,7 +38,7 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 
 ## Scope of the first version
 
-- **Players:** Squeezebox protocol only (Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP). All such players take part; per-player opt-out comes later (#1).
+- **Players:** Squeezebox protocol only (Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP). All such players take part unless excluded on their player settings page (client pref `exclude` of `plugin.autoradiosync`, checked in `relays()`; takes effect at the next stream start) (#1).
 - **Players in a sync group** (created by the user) are left alone and sync among themselves as before.
 - **Streams:** plain HTTP/HTTPS (ICY) MP3 and AAC (ADTS) streams without transcoding (including those reached via TuneIn, Radio Browser or favorites; TuneIn asks for AAC first).
 - **Fallback:** anything else (bridge players, HLS/DASH, plugin protocols, transcoded streams), or a station the relay cannot open, plays directly as today, just without sync. Radio must never fail because of the plugin.
@@ -62,6 +62,5 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 
 ## Later
 
-- Per-player opt-out (#1)
 - Bridge players (UPnP/DLNA, Chromecast, AirPlay) (#3)
 - HLS/DASH and plugin-protocol stations (#4)
