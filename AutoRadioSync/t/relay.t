@@ -163,6 +163,30 @@ subtest 'a listener without others starts with headroom behind the live edge' =>
 	is ord substr($audio, 4, 1), 248, 'starts 4 s behind live, on a frame';
 };
 
+# C-3PO (#27) copies Song::open on every newsong: it opens a second stream for a playing player and closes it at once
+subtest 'a second stream opened and closed beside a playing one leaves the player on the station' => sub {
+	my $url  = 'http://radio.test/probe';
+	my $p    = FakeLyrion::Client->new('pr');
+	my $s    = FakeLyrion::tune($url, $p);
+	my $http = FakeLyrion::station_http();
+
+	# 6 frames (2502 bytes) with a title after every 1000 audio bytes
+	my $meta = "StreamTitle='A - B';";
+	$meta .= "\0" x (16 - length($meta) % 16);
+	my $audio = $frames->(1 .. 6);
+	my $wire  = join chr(length($meta) / 16) . $meta, unpack '(a1000)*', $audio;
+
+	FakeLyrion::feed($http, substr($wire, 0, 834), 'icy-metaint' => 1000);    # frames 1 and 2, no title yet
+	FakeLyrion::drain($s);
+
+	FakeLyrion::tune($url, $p)->close;
+	FakeLyrion::fire($s->{station});    # 30 s later
+
+	FakeLyrion::feed($http, substr($wire, 834));
+	is FakeLyrion::drain($s), substr($audio, 834), 'the playing stream still gets audio';
+	is_deeply $FakeLyrion::titles[-1], ['pr', "StreamTitle='A - B';"], '... and the titles';
+};
+
 subtest 'core can stop a stream' => sub {
 	my $s = FakeLyrion::tune('http://radio.test/stop', FakeLyrion::Client->new('st'));
 	# Slim::Networking::IO::Select::_remove reads the watcher slot of the handle's glob
