@@ -33,6 +33,14 @@ subtest 'play after pause with others listening: restart at their position' => s
 	is_deeply $x->{calls}, [], 'the other player is left alone';
 };
 
+# core's rebuffer after an output underrun pauses the player without a notification; only its resume is notified
+subtest 'back from a rebuffer with others listening: restart at their position' => sub {
+	my ($x, $y) = listeners(2);
+	FakeLyrion::notify($y, 'playlist', 'pause', 0);
+	is_deeply $y->{calls}, [['playlist', 'jump', 0]], 'the stalled player reopens its stream';
+	is_deeply $x->{calls}, [], 'the other player is left alone';
+};
+
 subtest 'play after pause alone: carry on where it paused' => sub {
 	my ($x) = listeners(1);
 	FakeLyrion::notify($x, 'playlist', 'pause', 0);
