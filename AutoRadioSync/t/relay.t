@@ -94,9 +94,24 @@ subtest 'an AAC station: a new listener starts on an ADTS frame' => sub {
 	my $now = Time::HiRes::time();
 	$p1->{pp} = [$now, $now - 2.0, 2.0];
 
-	# 2.0 s + 0.3 s lead = byte 27600 = 92 x 300 bytes: exactly the start of frame 93
+	# frames last 1024 / 48000 s = 21.33 ms, whatever the header says about the bitrate:
+	# 2.0 s + 0.3 s lead = 107.8 frames, so it starts on the 109th frame
 	my $audio = FakeLyrion::drain($PH->new({ url => $url, client => $p2 }));
-	is ord substr($audio, 7, 1), 93, 'first frame is frame 93';
+	is ord substr($audio, 7, 1), 109, 'first frame is frame 109';
+};
+
+subtest 'a station that announces the wrong bitrate: the start still matches' => sub {
+	my $url = 'arsync://radio.test/liar';
+	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(l1 l2);
+	my $s1 = $PH->new({ url => $url, client => $p1 });
+	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 200), 'icy-br' => 64);    # really 128
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+
+	# MP3 frames last 1152 / 44100 s = 26.12 ms: 2.3 s = 88.05 frames, so the 90th frame
+	my $audio = FakeLyrion::drain($PH->new({ url => $url, client => $p2 }));
+	is ord substr($audio, 4, 1), 90, 'first frame is frame 90';
 };
 
 subtest 'players never get ICY metadata' => sub {

@@ -34,7 +34,7 @@ sub _open {
 	my ($class, $url) = @_;
 
 	# total = bytes received so far, base = absolute index of buf's first byte
-	my $self = bless { opened => Time::HiRes::time(), url => $url, buf => '', base => 0, total => 0, bps => 16000, listeners => {} }, $class;
+	my $self = bless { opened => Time::HiRes::time(), url => $url, buf => '', base => 0, total => 0, bps => 16000, listeners => {}, scan => 0, fb => [], ft => [], t => 0 }, $class;
 	my $http = $self->{http} = Slim::Networking::Async::HTTP->new;
 
 	main::INFOLOG && $log->info("open station $url");
@@ -72,13 +72,71 @@ sub _append {
 	my ($self, $data) = @_;
 	$self->{buf} .= $data;
 	$self->{total} += length $data;
+	$self->_index;
 
 	my $excess = length($self->{buf}) - KEEP_SECONDS * $self->{bps};
 	if ($excess > 0) {
 		substr($self->{buf}, 0, $excess, '');
 		$self->{base} += $excess;
+		while (@{ $self->{fb} } && $self->{fb}[0] < $self->{base}) { shift @{ $self->{fb} }; shift @{ $self->{ft} } }
 	}
 }
+
+# station time of every frame start: frames have a fixed playing time, so this is exact
+# whatever bitrate the station announces
+sub _index {
+	my $self = shift;
+	my $buf  = \$self->{buf};
+	$self->{scan} = $self->{base} if $self->{scan} < $self->{base};
+	while (1) {
+		my $i = $self->{scan} - $self->{base};
+		last if $i + 7 > length $$buf;
+		my $len = Plugins::AutoRadioSync::Align::frameLength($buf, $i);
+		if (!$len || (@{ $self->{fb} } ? 0 : !Plugins::AutoRadioSync::Align::frameLength($buf, $i + $len))) {
+			# not (yet) in step with the frames: find the next frame that is followed by another
+			my $j = Plugins::AutoRadioSync::Align::frameStart($buf, $i + ($len ? 0 : 1));
+			last unless defined $j && $j != $i;
+			$self->{scan} = $self->{base} + $j;
+			next;
+		}
+		push @{ $self->{fb} }, $self->{scan};
+		push @{ $self->{ft} }, $self->{t};
+		$self->{t} += Plugins::AutoRadioSync::Align::frameDuration($buf, $i);
+		$self->{scan} += $len;
+	}
+}
+
+# index of the first frame starting at or after byte $byte (or one past the end)
+sub _frameAt {
+	my ($self, $byte) = @_;
+	my ($lo, $hi) = (0, scalar @{ $self->{fb} });
+	while ($lo < $hi) { my $m = int(($lo + $hi) / 2); $self->{fb}[$m] < $byte ? ($lo = $m + 1) : ($hi = $m) }
+	return $lo;
+}
+
+# station time of the frame starting at $byte, or undef if not indexed
+sub timeAt { my ($self, $byte) = @_; my $k = $self->_frameAt($byte); $k < @{ $self->{fb} } && $self->{fb}[$k] == $byte ? $self->{ft}[$k] : undef }
+
+# first frame start at station time $sec or later (the last frame if beyond), or undef without frames
+sub byteAt {
+	my ($self, $sec) = @_;
+	my $ft = $self->{ft};
+	return unless @$ft;
+	my ($lo, $hi) = (0, $#$ft);
+	while ($lo < $hi) { my $m = int(($lo + $hi) / 2); $ft->[$m] < $sec ? ($lo = $m + 1) : ($hi = $m) }
+	return $self->{fb}[$lo];
+}
+
+# bitrate measured over the buffer (the announced one can be wrong)
+sub kbps {
+	my $self = shift;
+	my ($fb, $ft) = @$self{qw(fb ft)};
+	return $self->{bps} * 8 / 1000 unless @$ft > 1 && $ft->[-1] - $ft->[0] > 1;
+	return int(($fb->[-1] - $fb->[0]) * 8 / ($ft->[-1] - $ft->[0]) / 1000 + 0.5);
+}
+
+# station time at the live edge
+sub liveTime { $_[0]->{t} }
 
 sub release {
 	my ($self, $clientId) = @_;

@@ -32,7 +32,7 @@ sub report { my ($c, $elapsed, $age) = @_; my $t = Time::HiRes::time() - ($age /
 subtest 'a correction is sent for a real offset (sanity)' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
-	report($p, 5.0 - $s2->{start} / 16000 + 0.200);    # 200 ms ahead
+	report($p, 5.0 - $s2->{startSec} + 0.200);    # 200 ms ahead
 	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;    # three readings that agree
 	is scalar @{ $p->{calls} }, 1, 'one correction';
 	is $p->{calls}[0][0], 'pause', 'ahead: pause';
@@ -53,7 +53,7 @@ subtest 'no correction while a player is running dry' => sub {
 	for my $dry (qw(p ref)) {
 		my ($ref, $p, undef, $s2) = pair();
 		report($ref, 5.0);
-		report($p, 5.0 - $s2->{start} / 16000 + 0.200);
+		report($p, 5.0 - $s2->{startSec} + 0.200);
 		($dry eq 'p' ? $p : $ref)->{obf} = 0;    # output buffer empty: it stalls, its position is not reliable
 		Plugins::AutoRadioSync::Plugin::_tick();
 		is_deeply $p->{calls}, [], "no correction when $dry runs dry";
@@ -63,7 +63,7 @@ subtest 'no correction while a player is running dry' => sub {
 subtest 'a player far behind (e.g. back from pause) restarts at the others position' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
-	report($p, 20.0 - $s2->{start} / 16000 - 15);    # 15 s behind
+	report($p, 20.0 - $s2->{startSec} - 15);    # 15 s behind
 	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;    # large offsets must hold for 15 s
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
@@ -71,7 +71,7 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 subtest 'a paused player is left alone' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
-	report($p, 5.0 - $s2->{start} / 16000 - 2);
+	report($p, 5.0 - $s2->{startSec} - 2);
 	$p->{paused} = 1;
 	Plugins::AutoRadioSync::Plugin::_tick();
 	is_deeply $p->{calls}, [], 'no correction while paused';
@@ -81,7 +81,7 @@ subtest 'readings that disagree are not acted on' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
 	for my $off (0.000, -0.391, -1.826, -2.074, -1.512) {    # a burst of bad play points, seen in the spike
-		report($p, 5.0 - $s2->{start} / 16000 + $off);
+		report($p, 5.0 - $s2->{startSec} + $off);
 		Plugins::AutoRadioSync::Plugin::_tick();
 	}
 	is_deeply $p->{calls}, [], 'no correction';
@@ -90,7 +90,7 @@ subtest 'readings that disagree are not acted on' => sub {
 subtest 'a large offset that lasts only a few seconds is not acted on' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
-	report($p, 20.0 - $s2->{start} / 16000 - 4.4);    # seen in the spike: bursts of agreeing but wrong play points
+	report($p, 20.0 - $s2->{startSec} - 4.4);    # seen in the spike: bursts of agreeing but wrong play points
 	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
 	is_deeply $p->{calls}, [], 'no skip';
 };

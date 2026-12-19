@@ -18,7 +18,7 @@ is $A->can('frameStart')->(\$buf, 0), 6, 'skips junk and a false sync';
 is $A->can('frameStart')->(\$buf, 7), 6 + 417, 'next frame after offset';
 is $A->can('frameStart')->(\$buf, 6 + 2 * 417 + 1), undef, 'last frame alone is not trusted';
 
-is $A->can('position')->(16000, 16000, 100, 103.5), 4.5, 'start byte plus time since apparent start';
+is $A->can('position')->(1.0, 100, 103.5), 4.5, 'start time plus time since apparent start';
 
 my $c = $A->can('correction');
 is $c->(0.005, 0), undef, 'below 10 ms: nothing';

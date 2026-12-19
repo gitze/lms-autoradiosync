@@ -21,7 +21,7 @@ sub handler {
 			{
 				url     => $s->{url},
 				title   => $s->{title},
-				kbps    => $s->{bps} * 8 / 1000,
+				kbps    => $s->kbps,
 				players => [ sort map { $_->{client}->name } values %{ $s->{listeners} } ],
 			}
 		} Plugins::AutoRadioSync::Station->all

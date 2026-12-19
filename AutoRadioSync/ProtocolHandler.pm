@@ -63,8 +63,12 @@ sub sysread {
 			$! = EINTR;
 			return undef;
 		}
-		$self->{pos} = $self->{start} = $s->{base} + $i;
-		main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s first frame at %d (%.3f s)", $self->{client}->name, $self->{start}, $self->{start} / $s->{bps}));
+		my $start = $s->{base} + $i;
+		my $sec   = $s->timeAt($start);
+		if (!defined $sec) { $! = EINTR; return undef }    # not indexed yet
+		$self->{pos} = $self->{start} = $start;
+		$self->{startSec} = $sec;
+		main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s first frame at %d (%.3f s)", $self->{client}->name, $start, $sec));
 	}
 
 	my $avail = $s->{total} - $self->{pos};

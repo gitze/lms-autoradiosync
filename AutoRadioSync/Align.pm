@@ -32,6 +32,16 @@ sub frameLength {
 	return;
 }
 
+my @AAC_RATE = (96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350);
+
+# playing time in seconds of the frame at $i (frameLength must have accepted it)
+sub frameDuration {
+	my ($bufref, $i) = @_;
+	my (undef, $b1, $b2) = unpack 'C3', substr($$bufref, $i, 3);
+	return 1152 / $RATE[ ($b2 >> 2) & 3 ] if ($b1 & 0xFE) == 0xFA;    # MPEG-1 Layer III
+	return 1024 / $AAC_RATE[ ($b2 >> 2) & 0xF ];                        # ADTS (HE-AAC: core rate, same duration)
+}
+
 # first offset >= $from where a frame starts and the next frame follows it, or undef
 sub frameStart {
 	my ($bufref, $from) = @_;
@@ -42,10 +52,10 @@ sub frameStart {
 	return;
 }
 
-# station position in seconds of a player that started at byte $start
+# station position in seconds of a player that started at station time $startSec
 sub position {
-	my ($start, $bytesPerSec, $apparentStart, $now) = @_;
-	return $start / $bytesPerSec + ($now - $apparentStart);
+	my ($startSec, $apparentStart, $now) = @_;
+	return $startSec + ($now - $apparentStart);
 }
 
 # what to do with a player $delta seconds ahead (+) or behind (-) the reference

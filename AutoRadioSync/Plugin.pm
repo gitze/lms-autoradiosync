@@ -84,7 +84,7 @@ sub getDisplayName { 'PLUGIN_AUTORADIOSYNC' }
 # station position (seconds) a listener is playing right now, or undef
 sub position {
 	my $stream = shift;
-	return unless defined $stream->{start};
+	return unless defined $stream->{startSec};
 
 	my $client = $stream->{client};
 	return unless $client->isPlaying;
@@ -97,10 +97,10 @@ sub position {
 
 	# packetLatency is already in the play point (core's jiffiesToTimestamp); playDelay is the player's output delay
 	my $apparentStart = $pp->[1] + ($prefs->client($client)->get('playDelay') || 0) / 1000;
+	my $pos = Plugins::AutoRadioSync::Align::position($stream->{startSec}, $apparentStart, $now);
 	main::DEBUGLOG && $log->is_debug && $log->debug(sprintf("%s pp: age=%.3f elapsed=%.3f start=%.3f -> pos=%.3f",
-		$client->name, $now - $pp->[0], $pp->[2], $stream->{start} / $stream->{station}{bps},
-		Plugins::AutoRadioSync::Align::position($stream->{start}, $stream->{station}{bps}, $apparentStart, $now)));
-	return Plugins::AutoRadioSync::Align::position($stream->{start}, $stream->{station}{bps}, $apparentStart, $now);
+		$client->name, $now - $pp->[0], $pp->[2], $stream->{startSec}, $pos));
+	return $pos;
 }
 
 # oldest listener of $station with a known position, except $client
@@ -121,15 +121,12 @@ sub startByte {
 
 	# nobody to follow: start bufferSecs + 1 s behind live, so short station stalls don't run it dry
 	if (!defined $pos) {
-		my $byte = $station->{total} - (($prefs->get('bufferSecs') || 3) + 1) * $station->{bps};
-		return $byte > $station->{base} ? $byte : $station->{base};
+		return $station->byteAt($station->liveTime - (($prefs->get('bufferSecs') || 3) + 1)) // $station->{base};
 	}
 
 	# like a sync group's start: a player with a known start delay is sent off that much earlier
 	my $lead = LEAD + ($prefs->client($client)->get('startDelay') || 0) / 1000;
-	my $byte = int(($pos + $lead) * $station->{bps});
-	$byte = $station->{base}  if $byte < $station->{base};
-	$byte = $station->{total} if $byte > $station->{total};
+	my $byte = $station->byteAt($pos + $lead) // $station->{total};
 	main::INFOLOG && $log->info(sprintf("%s joins %s at %.3f s", $client->name, $station->{url}, $pos + $lead));
 	return $byte;
 }
