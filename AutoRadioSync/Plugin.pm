@@ -199,8 +199,9 @@ sub _tick {
 			my @w = @$seen[ -AVG_N() .. -1 ];
 			my $mean = 0; $mean += $_ / AVG_N for @w;
 			my $var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
-			my $delta = $mean;
-			$l->{offset} = $mean;    # shown on the admin page
+			my @s = sort { $a <=> $b } @w;
+			my $delta = ($s[ AVG_N / 2 - 1 ] + $s[ AVG_N / 2 ]) / 2;    # median: after a step (a stall) the new level, where the mean takes only part of it
+			$l->{offset} = $delta;    # shown on the admin page
 			if (abs($mean) > LARGE) {
 				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
 				next unless @$seen == AGREE_LARGE;

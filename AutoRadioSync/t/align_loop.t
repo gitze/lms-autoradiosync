@@ -175,4 +175,16 @@ subtest 'admin page: offset and corrections per player' => sub {
 	is $show->{ $p->name }{offset}, undef, 'measuring again after the correction';
 };
 
+subtest 'a step in the offset (a short stall) is corrected in one go, not by the average across the step' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	for my $off (-0.007, -0.007, -0.008, -0.379, -0.382, -0.383, -0.382, -0.382) {    # seen in the spike after a 0.4 s stall
+		report($p, 5.0 - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	is $p->{calls}[0][0], 'skip', 'behind: skip';
+	cmp_ok abs($p->{calls}[0][1] - 0.382), '<', 0.005, 'by the new offset, 382 ms';
+};
+
 done_testing;
