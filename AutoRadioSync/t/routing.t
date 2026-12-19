@@ -12,6 +12,13 @@ my $root = "$FindBin::Bin/..";
 unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
 require Plugins::AutoRadioSync::Plugin;
 
+# core loads handler classes by file name (Slim::bootstrap::tryModuleLoad)
+for my $class (qw(Plugins::AutoRadioSync::HTTP Plugins::AutoRadioSync::HTTPS)) {
+	(my $file = "$class.pm") =~ s{::}{/}g;
+	delete $INC{$file};
+	ok eval { require $file; 1 }, "$class loads from its own file" or diag $@;
+}
+
 my $RELAY = 'Plugins::AutoRadioSync::ProtocolHandler';
 my $n = 0;
 

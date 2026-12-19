@@ -15,6 +15,7 @@ use Slim::Utils::Timers;
 
 use Plugins::AutoRadioSync::Align;
 use Plugins::AutoRadioSync::HTTP;
+use Plugins::AutoRadioSync::HTTPS;
 use Plugins::AutoRadioSync::ProtocolHandler;
 use Plugins::AutoRadioSync::Station;
 

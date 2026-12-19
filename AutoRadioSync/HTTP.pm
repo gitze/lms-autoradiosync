@@ -40,14 +40,4 @@ sub new { my ($class, $args) = @_; relayed($args) || $class->SUPER::new($args) }
 # core re-evaluates only for its own class (a scan may have upgraded http to https)
 sub currentTrackHandler { Slim::Player::ProtocolHandlers->handlerForURL($_[2]->url) }
 
-package Plugins::AutoRadioSync::HTTPS;
-
-use strict;
-use base qw(Slim::Player::Protocols::HTTPS);
-
-# same as above; written out because SUPER:: binds to the package a sub is compiled in
-sub canDirectStreamSong { my $class = shift; Plugins::AutoRadioSync::HTTP::relays(@_) ? 0 : $class->SUPER::canDirectStreamSong(@_) }
-sub new                 { my ($class, $args) = @_; Plugins::AutoRadioSync::HTTP::relayed($args) || $class->SUPER::new($args) }
-*currentTrackHandler = \&Plugins::AutoRadioSync::HTTP::currentTrackHandler;
-
 1;
