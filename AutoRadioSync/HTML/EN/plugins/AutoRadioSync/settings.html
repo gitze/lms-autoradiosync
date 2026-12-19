@@ -8,7 +8,11 @@
 			<tr>
 				<td>[% s.title | html %] ([% s.kbps %] kbit/s)</td>
 				<td>[% s.url | html %]</td>
-				<td>[% IF s.players.size %][% s.players.join(', ') | html %][% ELSE %][% "PLUGIN_AUTORADIOSYNC_CLOSING" | string %][% END %]</td>
+				<td>[% IF s.players.size %][% FOREACH p = s.players %]
+					<div>[% p.name | html %]:
+					[% IF p.ref %][% "PLUGIN_AUTORADIOSYNC_REFERENCE" | string %][% ELSIF p.offset.defined %][% IF p.offset > 0 %]+[% END %][% p.offset %] ms[% ELSE %][% "PLUGIN_AUTORADIOSYNC_MEASURING" | string %][% END %]
+					([% p.corrections %] [% "PLUGIN_AUTORADIOSYNC_CORRECTIONS" | string %])</div>
+				[% END %][% ELSE %][% "PLUGIN_AUTORADIOSYNC_CLOSING" | string %][% END %]</td>
 			</tr>
 			[% END %]
 		</table>

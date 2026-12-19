@@ -117,4 +117,31 @@ subtest 'a real offset under the noise is still found and corrected once' => sub
 	cmp_ok abs($p->{calls}[0][1] - 0.200), '<', 0.005, 'by the average, 200 ms';
 };
 
+# what the admin page shows for the pair's station
+sub shown {
+	require Plugins::AutoRadioSync::Settings;
+	my ($p) = @_;
+	my ($st) = grep { grep { $_->{name} eq $p->name } @{ $_->{players} } } @{ Plugins::AutoRadioSync::Settings->handler(undef, {})->{stations} };
+	return { map { $_->{name} => $_ } @{ $st->{players} } };
+}
+
+subtest 'admin page: offset and corrections per player' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	report($p, 5.0 - $s2->{startSec} + 0.004);    # 4 ms ahead: below minSyncAdjust, left alone
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is shown($p)->{ $p->name }{offset}, undef, 'still measuring after one reading';
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 7;
+	my $show = shown($p);
+	is $show->{ $p->name }{offset}, 4, 'offset in ms, averaged';
+	is $show->{ $p->name }{corrections}, 0, 'no correction yet';
+	ok $show->{ $ref->name }{ref}, 'the other one is the reference';
+
+	report($p, 5.0 - $s2->{startSec} + 0.200);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+	$show = shown($p);
+	is $show->{ $p->name }{corrections}, 1, 'one correction counted';
+	is $show->{ $p->name }{offset}, undef, 'measuring again after the correction';
+};
+
 done_testing;

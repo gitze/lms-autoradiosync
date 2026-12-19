@@ -160,6 +160,7 @@ sub _tick {
 		$_->{client}->requestStatus for @listeners;    # fresh play points for the next tick
 
 		my ($ref, $refPos) = reference($station) or next;
+		$station->{ref} = $ref;    # shown on the admin page
 		for my $l (@listeners) {
 			next if $l == $ref || ($l->{settle} || 0) > $now;
 			my $client = $l->{client};
@@ -177,6 +178,7 @@ sub _tick {
 			my $mean = 0; $mean += $_ / AVG_N for @w;
 			my $var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
 			my $delta = $mean;
+			$l->{offset} = $mean;    # shown on the admin page
 			if (abs($mean) > LARGE) {
 				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
 				next unless @$seen == AGREE_LARGE;
@@ -192,6 +194,8 @@ sub _tick {
 			my ($what, $secs) = @$act;
 
 			@$seen = ();
+			$l->{corrections}++;
+			delete $l->{offset};    # measure afresh
 			main::INFOLOG && $log->info(sprintf("%s is %+.0f ms vs %s: %s", $client->name, $delta * 1000, $ref->{client}->name, $what));
 
 			if ($what eq 'pause') {

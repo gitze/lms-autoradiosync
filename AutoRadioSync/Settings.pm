@@ -34,7 +34,17 @@ sub handler {
 				url     => $s->{url},
 				title   => $s->{title},
 				kbps    => $s->kbps,
-				players => [ sort map { $_->{client}->name } values %{ $s->{listeners} } ],
+				players => [
+					sort { $a->{name} cmp $b->{name} }
+					map {
+						{
+							name        => $_->{client}->name,
+							ref         => ($s->{ref} && $s->{ref} == $_) ? 1 : 0,
+							offset      => defined $_->{offset} ? sprintf('%.0f', $_->{offset} * 1000) + 0 : undef,
+							corrections => $_->{corrections} || 0,
+						}
+					} values %{ $s->{listeners} }
+				],
 			}
 		} Plugins::AutoRadioSync::Station->all
 	];
