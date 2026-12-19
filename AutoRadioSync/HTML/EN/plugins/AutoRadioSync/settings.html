@@ -17,4 +17,9 @@
 		[% END %]
 	[% END %]
 
+	<script>
+	// Read-only page: reload every 10 s as a GET (location.reload could re-POST the settings form).
+	setTimeout(function () { location.replace(location.href); }, 10000);
+	</script>
+
 [% PROCESS settings/footer.html %]
