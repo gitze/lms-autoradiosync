@@ -125,6 +125,36 @@ docker compose exec -u player players measure.py 15 8 10
 
 Bridge log: `out/squeeze2raop.log`. Results and verdict: `docs/adr/0001-bridge-players.md`. In this run `spike1` stalled for 9–12 s several times (its pulse stream had been reopened over 1500 times); the bridge followed it each time. The cause is not known.
 
+## Playback outside the relay (2026-12-19, #10)
+
+Same spike plus a music folder, a plain file server and a throttled one (64 KB/s, about 4× real time for 128k MP3), the Podcast plugin with a local feed, and Material Skin from its git repo. Compose override and media were local to the run (`spike/out/`, not committed). Each case was played with the plugin enabled, then disabled in the server settings and the server restarted. Compared: `status` (mode, elapsed time advancing, duration, title, type, bitrate, seekable), the playlist, and whether the plugin opened a station.
+
+| Case | Without plugin | With plugin | Same? |
+|---|---|---|---|
+| Local MP3 (`file://`) | plays, 60 s, seekable | same, no station | yes |
+| Podcast episode (`podcast://`, Podcast plugin) | plays, 120 s, title from feed, seekable | same, no station | yes |
+| Live radio, player excluded on its settings page | plays, ICY title, not seekable | same, not relayed | yes |
+| Non-live MP3 over http (120 s file, `Content-Length`) | plays, 120 s, seekable | before fix: relayed, restarted ~20 ms later; after fix: station hands it back before the player gets audio, then as without | yes (after fix) |
+| Same, 300 s file from the throttled server | plays to the end (300 s) | before fix: **stopped at 230 s**; after fix: direct, plays to the end (300 s) | yes (after fix) |
+| Ogg Vorbis stream | plays, no duration | same, no station | yes |
+| FLAC stream | plays, 120 s, seekable | same, no station | yes |
+| Opus stream | plays | same, no station | yes |
+| Alarm with a radio station | starts on time, plays the station | same (relayed, as intended) | yes |
+| Favourite: radio station / FLAC stream | plays / plays, 120 s | same (radio relayed, FLAC not) | yes |
+| Preset button (`button preset_1.single`) | plays the station | same; on an excluded player not relayed | yes |
+| Don't Stop the Music (random tracks) | local track: adds 3 tracks; radio: adds none | same | yes |
+| Material Skin | loads, shows title and station | same; its source list (`material-skin protocols`) also names `arsync:` as Auto-Radio-Sync | yes |
+| Disable at runtime | – | Lyrion only marks the plugin `needs-disable` ("takes effect at next restart"); it keeps relaying until then. After the restart core's handlers are in place and radio plays directly; at shutdown `shutdownPlugin` restores them (`routing.t`) | as Lyrion does for every plugin |
+
+Other plugins that look up the http handler: in core only `Slim::Music::Info::isPlaylistURL` (`handlerForProtocol`), which our subclass inherits unchanged; core checks handlers with `isa`, never by class name. Material Skin names a scheme's plugin by the second part of the handler's class name; relay wrappers of plugin stations were `Plugins::AutoRadioSync::HTTP::<handler>`, so Material would have shown Auto-Radio-Sync as the source of e.g. `sverigesradio://`. Fixed. A GitHub code search for `handlerForProtocol` in Perl found no other plugin (it hit the rate limit before `handlerForURL` was searched).
+
+Known difference that stays: an https station that a scan redirects to http keeps core's HTTPS handler without the plugin and gets our HTTP handler with it (`currentTrackHandler` re-evaluates for both of our classes). Both read plain http the same way.
+
+Bugs found and fixed:
+
+- Core's scan lets a plain http MP3 start before it knows the duration (`Scanner::Remote`: "we can begin playing it now"), so `relays()` saw no duration and took a file for a live station. The relay then fetched it faster than real time, kept only the last 60 s, and ended the player's stream when the download ended. Now a response with `Content-Length` sends the file back to core before the player gets any of it.
+- Material Skin's track source for plugin stations (above). Wrappers are now `<handler>::AutoRadioSync`.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

@@ -122,6 +122,15 @@ subtest 'a station that sends no MP3 plays directly' => sub {
 	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
 };
 
+# core's scan lets plain http MP3 start before it knows the duration (Scanner::Remote), so a file can look live at first
+subtest 'a file (the server sends its length) plays directly before the player gets any of it' => sub {
+	my ($client, $s, $song) = relayed();
+	FakeLyrion::feed(FakeLyrion::station_http(), "\xff\xfb\x90\x00" . "\x00" x 413, 'Content-Length' => 1_920_000);
+	is FakeLyrion::drain($s), '', 'nothing relayed';
+	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets it from core';
+};
+
 subtest 'a closed station that reports its end later changes nothing' => sub {
 	my ($client, $s, $song) = relayed();
 	my $http = FakeLyrion::station_http();
@@ -214,6 +223,7 @@ package Plugins::BBCLike::ProtocolHandler { our @ISA = ('IO::Handle'); }
 for my $h (qw(Plugins::TimesLike::ProtocolHandler Plugins::VirginLike::ProtocolHandler Plugins::BBCLike::ProtocolHandler Slim::Player::Protocols::HTTP)) {
 	is Plugins::AutoRadioSync::HTTP::wrap($h), undef, "$h is left alone";
 }
+is Plugins::AutoRadioSync::HTTP::wrap(Plugins::AutoRadioSync::HTTP::wrap('Plugins::FakeRadio::ProtocolHandler')), undef, 'a wrapper is not wrapped again';
 
 subtest 'at startup the relay goes in front of each such plugin, and out again at shutdown' => sub {
 	my $PH = 'Slim::Player::ProtocolHandlers';
@@ -227,6 +237,7 @@ subtest 'at startup the relay goes in front of each such plugin, and out again a
 	my $w = $PH->handlerForProtocol('fakeradio');
 	isnt $w, 'Plugins::FakeRadio::ProtocolHandler', 'fakeradio:// goes through the relay';
 	ok $w->isa('Plugins::FakeRadio::ProtocolHandler'), '... and stays the plugin for everything else';
+	is +(split /::/, $w)[1], 'FakeRadio', '... also by name: Material Skin shows the plugin named there as the track source';
 	ok eval "use $w (); 1", '... and loads the way core loads handlers (tryModuleLoad)' or diag $@;
 	is $PH->handlerForProtocol('timeslike'), 'Plugins::TimesLike::ProtocolHandler', 'timeslike:// as before';
 	Plugins::AutoRadioSync::Plugin->shutdownPlugin;
