@@ -6,6 +6,11 @@ package Plugins::AutoRadioSync::ProtocolHandler;
 use strict;
 
 use Errno qw(EINTR);
+use Symbol ();
+
+# core treats the stream handler like a socket (Select reads ${*$fh}{...}), so the object is a glob;
+# its hash slot holds our fields and stays readable as $self->{...}
+use overload '%{}' => sub { \%{ *{ $_[0] } } }, fallback => 1;
 
 use Plugins::AutoRadioSync::Align;
 use Plugins::AutoRadioSync::Station;
@@ -17,12 +22,13 @@ sub new {
 	my $client  = $args->{client};
 	my $station = Plugins::AutoRadioSync::Station->get(remoteUrl($args->{url}));
 
-	my $self = bless {
+	my $self = bless Symbol::gensym(), $class;
+	%$self = (
 		station => $station,
 		client  => $client,
 		pos     => Plugins::AutoRadioSync::Plugin::startByte($station, $client),
 		since   => Time::HiRes::time(),
-	}, $class;
+	);
 
 	main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s new stream: pos=%d base=%d total=%d", $client->name, $self->{pos}, $station->{base}, $station->{total}));
 

@@ -99,4 +99,11 @@ subtest 'a listener without others starts with headroom behind the live edge' =>
 	is ord substr($audio, 4, 1), 248, 'starts 4 s behind live, on a frame';
 };
 
+subtest 'core can stop a stream' => sub {
+	my $s = $PH->new({ url => 'arsync://radio.test/stop', client => FakeLyrion::Client->new('st') });
+	# Slim::Networking::IO::Select::_remove reads the watcher slot of the handle's glob
+	ok eval { my $w = ${*$s}{_ev_r}; 1 }, 'handler is a glob like a socket' or diag $@;
+	is $s->{client}->id, 'st', 'its fields still read like a hash';
+};
+
 done_testing;
