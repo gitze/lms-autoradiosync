@@ -240,8 +240,12 @@ subtest 'what a plugin says it plays decides, as in Song::open' => sub {
 package Plugins::TimesLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub readMetaData {} }
 package Plugins::VirginLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub close {} }
 package Plugins::BBCLike::ProtocolHandler { our @ISA = ('IO::Handle'); }
+# these compare their handler's class name (docs/plugin-handler-scan.md): a wrapper in front would break them (#31)
+package Plugins::RadioParadiseLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub parseHeaders {} }
+package Plugins::SiriusXMLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTP'); sub requestString {} }
 
-for my $h (qw(Plugins::TimesLike::ProtocolHandler Plugins::VirginLike::ProtocolHandler Plugins::BBCLike::ProtocolHandler Slim::Player::Protocols::HTTP)) {
+for my $h (qw(Plugins::TimesLike::ProtocolHandler Plugins::VirginLike::ProtocolHandler Plugins::BBCLike::ProtocolHandler
+	Plugins::RadioParadiseLike::ProtocolHandler Plugins::SiriusXMLike::ProtocolHandler Slim::Player::Protocols::HTTP)) {
 	is Plugins::AutoRadioSync::HTTP::wrap($h), undef, "$h is left alone";
 }
 is Plugins::AutoRadioSync::HTTP::wrap(Plugins::AutoRadioSync::HTTP::wrap('Plugins::FakeRadio::ProtocolHandler')), undef, 'a wrapper is not wrapped again';
