@@ -40,7 +40,9 @@ sub new {
 
 	main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s new stream: pos=%d base=%d total=%d", $client->name, $self->{pos}, $station->{base}, $station->{total}));
 
-	# replace an earlier stream of the same player
+	# replace an earlier stream of the same player, but keep it: if this one closes first, core still plays that one
+	# (C-3PO opens and closes a second stream on every newsong, #27)
+	push @{ $station->{streams}{ $client->id } }, $self;
 	$station->{listeners}{ $client->id } = $self;
 
 	# core retries a live stream that drops; it learns "live" only from headers it reads itself
@@ -88,8 +90,14 @@ sub sysread {
 
 sub close {
 	my $self = shift;
-	my $s = $self->{station};
-	$s->release($self->{client}->id) if ($s->{listeners}{ $self->{client}->id } || 0) == $self;
+	my $s    = $self->{station};
+	my $id   = $self->{client}->id;
+	my $open = $s->{streams}{$id} || [];
+	@$open = grep { $_ != $self } @$open;
+	return unless ($s->{listeners}{$id} || 0) == $self;
+	return $s->{listeners}{$id} = $open->[-1] if @$open;
+	delete $s->{streams}{$id};
+	$s->release($id);
 }
 
 sub opened        { 0 }
