@@ -33,7 +33,7 @@ subtest 'a correction is sent for a real offset (sanity)' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
 	report($p, 5.0 - $s2->{start} / 16000 + 0.200);    # 200 ms ahead
-	Plugins::AutoRadioSync::Plugin::_tick();
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;    # three readings that agree
 	is scalar @{ $p->{calls} }, 1, 'one correction';
 	is $p->{calls}[0][0], 'pause', 'ahead: pause';
 	cmp_ok abs($p->{calls}[0][1] - 0.2), '<', 0.002, 'by 200 ms';
@@ -64,7 +64,7 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
 	report($p, 20.0 - $s2->{start} / 16000 - 15);    # 15 s behind
-	Plugins::AutoRadioSync::Plugin::_tick();
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
 
@@ -75,6 +75,16 @@ subtest 'a paused player is left alone' => sub {
 	$p->{paused} = 1;
 	Plugins::AutoRadioSync::Plugin::_tick();
 	is_deeply $p->{calls}, [], 'no correction while paused';
+};
+
+subtest 'readings that disagree are not acted on' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	for my $off (0.000, -0.391, -1.826, -2.074, -1.512) {    # a burst of bad play points, seen in the spike
+		report($p, 5.0 - $s2->{start} / 16000 + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is_deeply $p->{calls}, [], 'no correction';
 };
 
 done_testing;

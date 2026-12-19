@@ -22,6 +22,8 @@ use constant TICK       => 1.0;
 use constant LEAD       => 0.3;    # guessed start-up time of a new player; the correction loop removes the rest
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
+use constant AGREE_N    => 3;      # readings in a row ...
+use constant AGREE      => 0.030;  # ... within this many seconds of each other
 use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
 use constant MIN_OUTPUT => 44100 * 4 / 2;    # 0.5 s of 16-bit stereo in the player's output buffer
 
@@ -144,10 +146,18 @@ sub _tick {
 			my $pos = position($l);
 			next unless defined $pos;
 
-			my $delta = $pos - $refPos;
+			# act only on AGREE_N readings in a row that agree: single play points can be off by seconds
+			my $seen = $l->{deltas} ||= [];
+			push @$seen, $pos - $refPos;
+			shift @$seen while @$seen > AGREE_N;
+			my @d = sort { $a <=> $b } @$seen;
+			next unless @d == AGREE_N && $d[-1] - $d[0] <= AGREE;
+			my $delta = $d[ AGREE_N / 2 ];
+
 			my $act = Plugins::AutoRadioSync::Align::correction($delta, ($prefs->client($client)->get('minSyncAdjust') || 0) / 1000) or next;
 			my ($what, $secs) = @$act;
 
+			@$seen = ();
 			main::INFOLOG && $log->info(sprintf("%s is %+.0f ms vs %s: %s", $client->name, $delta * 1000, $ref->{client}->name, $what));
 
 			if ($what eq 'pause') {

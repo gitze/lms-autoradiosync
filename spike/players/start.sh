@@ -13,5 +13,5 @@ pactl load-module module-remap-sink sink_name=p2 master=rec channels=2 \
   master_channel_map=front-right,front-right channel_map=front-left,front-right remix=no >/dev/null
 
 PULSE_SINK=p1 squeezelite -s lms -n spike1 -m 02:00:00:00:00:01 -o default &
-PULSE_SINK=p2 squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o default &
+PULSE_SINK=p2 squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o default -d slimproto=info -d output=info -f /out/spike2.log &
 wait
