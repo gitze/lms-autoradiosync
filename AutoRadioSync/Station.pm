@@ -91,6 +91,7 @@ sub close { $_[0]->_close }
 sub _close {
 	my $self = shift;
 	main::INFOLOG && $log->info("close station $self->{url}");
+	$self->{closed} = 1;
 	Slim::Utils::Timers::killTimers($self, \&_close);
 	$self->{http}->disconnect if $self->{http};
 	delete $self->{http};

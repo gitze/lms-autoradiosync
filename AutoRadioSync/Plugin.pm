@@ -68,6 +68,7 @@ sub failed { my $t = $failed{ $_[0] }; $t && Time::HiRes::time() - $t < FAILED_F
 # the relay lost the station: restart its players, directly unless $retry (radio must not stop because of the plugin)
 sub fail {
 	my ($station, $why, $retry) = @_;
+	return if $station->{closed};    # a late callback of a station we closed ourselves
 	$log->warn("$station->{url}: $why, " . ($retry ? 'reconnecting' : 'playing it directly'));
 	$failed{ $station->{url} } = Time::HiRes::time() unless $retry;
 	my @clients = map { $_->{client} } values %{ $station->{listeners} };

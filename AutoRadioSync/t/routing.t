@@ -75,6 +75,15 @@ subtest 'a station that sends no MP3 plays directly' => sub {
 	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
 };
 
+subtest 'a closed station that reports its end later changes nothing' => sub {
+	my ($client, $s, $song) = relayed();
+	my $http = FakeLyrion::station_http();
+	$s->close;
+	$s->{station}->close;    # 30 s after the last listener
+	$http->{args}{onBody}->($http);
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'relay', 'not marked as failed';
+};
+
 subtest 'song titles reach each player like core does it' => sub {
 	@FakeLyrion::titles = ();
 	my ($client) = relayed();
