@@ -13,6 +13,7 @@ BEGIN {
 	$INC{$_} = 1 for qw(
 		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
 		Slim/Utils/Log.pm Slim/Utils/Prefs.pm Slim/Utils/Timers.pm Slim/Networking/Async/HTTP.pm
+		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm
 	);
 }
 
@@ -21,12 +22,27 @@ no warnings 'once';
 *main::DEBUGLOG = sub () { 0 };
 *main::WEBUI    = sub () { 0 };
 
-our (@http, %prefs);
+our (@http, %prefs, @titles);
 
 package Slim::Plugin::Base;          sub initPlugin {}
-package Slim::Player::ProtocolHandlers; sub registerHandler {}
+package Slim::Player::ProtocolHandlers; sub registerHandler {} sub handlerForProtocol {}
 package Slim::Player::Squeezebox2;   sub playPoint { $_[0]->{pp} }
 package Slim::Player::Source;        sub playingSongIndex { 0 }
+
+# core's own HTTP handler: what the player gets when the plugin stays out of the way
+package Slim::Player::Protocols::HTTP;
+sub canDirectStreamSong { 'direct' }
+sub new                 { 'core stream' }
+sub parseMetadata       { push @FakeLyrion::titles, [ $_[1]->id, $_[3] ] }
+package Slim::Player::Protocols::HTTPS;
+our @ISA = ('Slim::Player::Protocols::HTTP');
+
+package FakeLyrion::Song;
+sub new          { my ($c, %a) = @_; bless { duration => 0, type => 'mp3', %a }, $c }
+sub streamUrl    { $_[0]{url} }
+sub duration     { $_[0]{duration} }
+sub currentTrack { $_[0] }
+sub content_type { $_[0]{type} }
 
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }
@@ -63,6 +79,8 @@ sub new      { my ($c, $id) = @_; bless { id => $id, calls => [] }, $c }
 sub id       { $_[0]{id} }
 sub name     { $_[0]{id} }
 sub requestStatus   { }
+sub model           { $_[0]{model} // 'squeezelite' }
+sub isSynced        { $_[0]{synced} }
 sub outputBufferFullness { $_[0]{obf} // 1_000_000 }    # bytes of decoded audio waiting
 sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }
 sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }

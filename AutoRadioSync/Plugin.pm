@@ -14,6 +14,7 @@ use Slim::Utils::Prefs;
 use Slim::Utils::Timers;
 
 use Plugins::AutoRadioSync::Align;
+use Plugins::AutoRadioSync::HTTP;
 use Plugins::AutoRadioSync::ProtocolHandler;
 use Plugins::AutoRadioSync::Station;
 
@@ -21,6 +22,7 @@ use constant TICK       => 1.0;
 use constant LEAD       => 0.3;    # guessed start-up time of a new player; the correction loop removes the rest
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
+use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
 use constant MIN_OUTPUT => 44100 * 4 / 2;    # 0.5 s of 16-bit stereo in the player's output buffer
 
 my $log = Slim::Utils::Log->addLogCategory({
@@ -31,11 +33,17 @@ my $log = Slim::Utils::Log->addLogCategory({
 
 my $prefs = preferences('server');
 
+my %core;    # protocol => core handler we replaced
+
 sub initPlugin {
 	my $class = shift;
 	$class->SUPER::initPlugin(@_);
 
-	Slim::Player::ProtocolHandlers->registerHandler(arsync => 'Plugins::AutoRadioSync::ProtocolHandler');
+	Slim::Player::ProtocolHandlers->registerHandler(arsync => 'Plugins::AutoRadioSync::ProtocolHandler');    # explicit, for tests
+	for (qw(http https)) {
+		$core{$_} = Slim::Player::ProtocolHandlers->handlerForProtocol($_);
+		Slim::Player::ProtocolHandlers->registerHandler($_ => 'Plugins::AutoRadioSync::' . uc);
+	}
 
 	if (main::WEBUI) {
 		require Plugins::AutoRadioSync::Settings;
@@ -45,7 +53,25 @@ sub initPlugin {
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + TICK, \&_tick);
 }
 
-sub shutdownPlugin { Slim::Utils::Timers::killTimers(undef, \&_tick) }
+sub shutdownPlugin {
+	Slim::Utils::Timers::killTimers(undef, \&_tick);
+	Slim::Player::ProtocolHandlers->registerHandler($_ => $core{$_}) for keys %core;
+}
+
+my %failed;    # station url => time it could not be relayed
+
+# a station that failed recently is played the normal way
+sub failed { my $t = $failed{ $_[0] }; $t && Time::HiRes::time() - $t < FAILED_FOR }
+
+# the relay lost the station: restart its players, directly unless $retry (radio must not stop because of the plugin)
+sub fail {
+	my ($station, $why, $retry) = @_;
+	$log->warn("$station->{url}: $why, " . ($retry ? 'reconnecting' : 'playing it directly'));
+	$failed{ $station->{url} } = Time::HiRes::time() unless $retry;
+	my @clients = map { $_->{client} } values %{ $station->{listeners} };
+	$station->close;
+	$_->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($_)]) for @clients;
+}
 
 sub getDisplayName { 'PLUGIN_AUTORADIOSYNC' }
 

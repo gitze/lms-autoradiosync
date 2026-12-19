@@ -1,0 +1,71 @@
+#!/usr/bin/perl
+# Seam 3b: which streams the plugin relays. Everything it does not relay must
+# get exactly what core would have given it.
+use strict;
+use warnings;
+use Test::More;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use FakeLyrion;
+
+my $root = "$FindBin::Bin/..";
+unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
+require Plugins::AutoRadioSync::Plugin;
+
+my $RELAY = 'Plugins::AutoRadioSync::ProtocolHandler';
+my $n = 0;
+
+# what the player ends up with for this song, asked the way Song::open asks
+sub play {
+	my ($handler, $client, %song) = @_;
+	my $song = FakeLyrion::Song->new(url => 'http://radio.test/live' . ++$n, %song);
+	return 'direct' if $handler->canDirectStreamSong($client, $song);
+	my $s = $handler->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
+	return ref $s && $s->isa($RELAY) ? 'relay' : $s;
+}
+
+my $H  = 'Plugins::AutoRadioSync::HTTP';
+my $c  = sub { FakeLyrion::Client->new('c' . ++$n, @_) };
+
+is play($H, $c->()), 'relay', 'live mp3 radio on a squeezelite is relayed';
+is play('Plugins::AutoRadioSync::HTTPS', $c->(), url => 'https://radio.test/live'), 'relay', 'https too';
+
+my $synced = $c->(); $synced->{synced} = 1;
+is play($H, $synced), 'direct', 'a player in a sync group: as core';
+
+my $bridge = $c->(); $bridge->{model} = 'RaopBridge';
+is play($H, $bridge), 'direct', 'a bridge player: as core';
+
+is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as core';
+is play($H, $c->(), type => 'aac'), 'direct', 'aac: as core for now';
+
+# a relayed player and its stream
+sub relayed {
+	my $client = $c->();
+	my $song = FakeLyrion::Song->new(url => 'http://radio.test/fail' . ++$n);
+	my $s = $H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
+	return ($client, $s, $song);
+}
+
+subtest 'a station the relay cannot fetch plays directly' => sub {
+	my ($client, $s, $song) = relayed();
+	FakeLyrion::station_http()->{args}{onError}->(FakeLyrion::station_http(), 'connect timed out');
+	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
+	is play($H, $client, url => $song->streamUrl), 'direct', '... and now gets the station from core';
+};
+
+subtest 'a station that sends no MP3 plays directly' => sub {
+	my ($client, $s) = relayed();
+	FakeLyrion::feed(FakeLyrion::station_http(), "\x00" x 70_000);
+	FakeLyrion::drain($s);
+	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
+};
+
+subtest 'song titles reach each player like core does it' => sub {
+	@FakeLyrion::titles = ();
+	my ($client) = relayed();
+	FakeLyrion::feed(FakeLyrion::station_http(), "x" x 1000 . chr(2) . "StreamTitle='A - B';" . "\0" x 12, 'icy-metaint' => 1000);
+	is_deeply \@FakeLyrion::titles, [[$client->id, "StreamTitle='A - B';"]], 'core parses the title for the player';
+};
+
+done_testing;

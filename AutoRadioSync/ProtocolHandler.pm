@@ -47,7 +47,12 @@ sub sysread {
 	if (!defined $self->{start}) {
 		# the first byte a player gets must start an MP3 frame: it is elapsed time 0
 		my $i = Plugins::AutoRadioSync::Align::frameStart(\$s->{buf}, $self->{pos} - $s->{base});
-		if (!defined $i) { $! = EINTR; return undef }
+		if (!defined $i) {
+			# 64 KB without two frames in a row: not MP3 after all
+			Plugins::AutoRadioSync::Plugin::fail($s, 'no MP3 frames') if $s->{total} - $self->{pos} > 65536;
+			$! = EINTR;
+			return undef;
+		}
 		$self->{pos} = $self->{start} = $s->{base} + $i;
 		main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s first frame at %d (%.3f s)", $self->{client}->name, $self->{start}, $self->{start} / $s->{bps}));
 	}

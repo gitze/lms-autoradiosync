@@ -13,6 +13,7 @@ use Plugins::AutoRadioSync::Icy;
 
 use constant KEEP_SECONDS => 60;
 use constant CLOSE_AFTER  => 30;
+use constant RETRY_AFTER  => 10;    # a station that ran at least this long is reconnected when it drops
 
 my $log = logger('plugin.autoradiosync');
 
@@ -33,7 +34,7 @@ sub _open {
 	my ($class, $url) = @_;
 
 	# total = bytes received so far, base = absolute index of buf's first byte
-	my $self = bless { url => $url, buf => '', base => 0, total => 0, bps => 16000, listeners => {} }, $class;
+	my $self = bless { opened => Time::HiRes::time(), url => $url, buf => '', base => 0, total => 0, bps => 16000, listeners => {} }, $class;
 	my $http = $self->{http} = Slim::Networking::Async::HTTP->new;
 
 	main::INFOLOG && $log->info("open station $url");
@@ -51,12 +52,17 @@ sub _open {
 				$self->{icy} = Plugins::AutoRadioSync::Icy->new($h->header('icy-metaint') || 0);
 			}
 			my ($audio, @titles) = $self->{icy}->strip($$dataref);
-			$self->{nowPlaying} = $titles[-1] if @titles;
+			if (@titles) {
+				$self->{nowPlaying} = $titles[-1];
+				# core shows it once the player gets there (it delays by the player's buffer)
+				Slim::Player::Protocols::HTTP->parseMetadata($_->{client}, undef, "StreamTitle='$titles[-1]';") for values %{ $self->{listeners} };
+			}
 			$self->_append($audio);
 			return 1;
 		},
-		onError => sub { $log->error("station $url: $_[1]"); $self->_close },
-		onBody  => sub { $log->warn("station $url ended"); $self->_close },
+		onError => sub { Plugins::AutoRadioSync::Plugin::fail($self, $_[1]) },
+		# a dropped connection: listeners restart, which opens the station again
+		onBody  => sub { Plugins::AutoRadioSync::Plugin::fail($self, 'ended', Time::HiRes::time() - $self->{opened} > RETRY_AFTER) },
 	});
 
 	return $self;
@@ -79,6 +85,8 @@ sub release {
 	delete $self->{listeners}{$clientId};
 	Slim::Utils::Timers::setTimer($self, Time::HiRes::time() + CLOSE_AFTER, \&_close) unless %{ $self->{listeners} };
 }
+
+sub close { $_[0]->_close }
 
 sub _close {
 	my $self = shift;
