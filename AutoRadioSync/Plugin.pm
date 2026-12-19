@@ -127,11 +127,13 @@ sub position {
 }
 
 # oldest listener of $station with a known position, except $client
+# a bridge's play point is less exact than a native player's (docs/adr/0001)
+sub bridge { ($_[0]->{client}->modelName || '') =~ /bridge/i ? 1 : 0 }
+
 sub reference {
 	my ($station, $client) = @_;
-	# the oldest listener, but a native player before any bridge: a bridge's play point is less exact (docs/adr/0001)
-	my $bridge = sub { ($_[0]->{client}->modelName || '') =~ /bridge/i ? 1 : 0 };
-	for my $l (sort { $bridge->($a) <=> $bridge->($b) || $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
+	# the oldest listener, but a native player before any bridge
+	for my $l (sort { bridge($a) <=> bridge($b) || $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
 		next if $client && $l->{client} == $client;
 		my $pos = position($l);
 		return ($l, $pos) if defined $pos;
@@ -199,8 +201,9 @@ sub _tick {
 			my @w = @$seen[ -AVG_N() .. -1 ];
 			my $mean = 0; $mean += $_ / AVG_N for @w;
 			my $var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
-			my $delta = $mean;
-			$l->{offset} = $mean;    # shown on the admin page
+			my @s = sort { $a <=> $b } @w;
+			my $delta = ($s[ AVG_N / 2 - 1 ] + $s[ AVG_N / 2 ]) / 2;    # median: after a step (a stall) the new level, where the mean takes only part of it
+			$l->{offset} = $delta;    # shown on the admin page
 			if (abs($mean) > LARGE) {
 				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
 				next unless @$seen == AGREE_LARGE;
@@ -212,13 +215,21 @@ sub _tick {
 				next if abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
 			}
 
+			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift
+			# behind live with every stall until the reference falls out of the station buffer (seen in the spike, #7)
+			my ($who, $other) = ($l, $ref);
+			if ($delta > LARGE && bridge($l) <= bridge($ref) && $prefs->client($ref->{client})->get('maintainSync')) {    # a bridge never moves a native player
+				($who, $other, $delta) = ($ref, $l, -$delta);
+				$client = $ref->{client};
+			}
+
 			my $act = Plugins::AutoRadioSync::Align::correction($delta, ($prefs->client($client)->get('minSyncAdjust') || 0) / 1000) or next;
 			my ($what, $secs) = @$act;
 
 			@$seen = ();
-			$l->{corrections}++;
+			$who->{corrections}++;
 			delete $l->{offset};    # measure afresh
-			main::INFOLOG && $log->info(sprintf("%s is %+.0f ms vs %s: %s", $client->name, $delta * 1000, $ref->{client}->name, $what));
+			main::INFOLOG && $log->info(sprintf("%s is %+.0f ms vs %s: %s", $client->name, $delta * 1000, $other->{client}->name, $what));
 
 			if ($what eq 'pause') {
 				$client->pauseForInterval($secs);
@@ -232,6 +243,11 @@ sub _tick {
 				# too far off to skip or pause (e.g. back from a long pause): reopen its stream, which starts at the others' position
 				$client->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($client)]);
 				$l->{settle} = $now + SETTLE;
+			}
+
+			if ($who == $ref) {    # every reading against the old reference position is void now
+				$_->{deltas} = [], $_->{settle} = $now + SETTLE, delete $_->{offset} for @listeners;
+				last;
 			}
 		}
 	}

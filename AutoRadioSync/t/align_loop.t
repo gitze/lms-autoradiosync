@@ -68,6 +68,26 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
 
+subtest 'a reference that stalled catches up; the other player is not held back' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} + 5);    # the reference stalled 5 s (seen in the spike)
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p->{calls}, [], 'the other player plays on';
+	is scalar @{ $ref->{calls} }, 1, 'one correction';
+	is $ref->{calls}[0][0], 'skip', 'behind: skip';
+	cmp_ok abs($ref->{calls}[0][1] - 5), '<', 0.005, 'by 5 s';
+};
+
+subtest 'a reference far behind restarts at the other players position' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} + 15);    # the others would follow it out of the station buffer (spike: restart every 15 s)
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p->{calls}, [], 'the other player plays on';
+	is_deeply $ref->{calls}, [['playlist', 'jump', 0]], 'restart the reference';
+};
+
 subtest 'a paused player is left alone' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
@@ -128,6 +148,16 @@ subtest 'a bridge is never the reference while a native player listens' => sub {
 	is $bridge->{calls}[0][0], 'skip', 'it is behind: skip';
 };
 
+subtest 'a bridge far ahead does not move a native reference' => sub {
+	my ($bridge, $native, $s1, $s2) = pair();
+	$bridge->{modelName} = 'RaopBridge';
+	report($native, 20.0 - $s2->{startSec});
+	report($bridge, 20.0 + 5);    # 5 s ahead: its play point is the less exact one
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $native->{calls}, [], 'the native reference plays on';
+	is $bridge->{calls}[0][0], 'pause', 'the bridge waits for it';
+};
+
 # what the admin page shows for the pair's station
 sub shown {
 	require Plugins::AutoRadioSync::Settings;
@@ -153,6 +183,18 @@ subtest 'admin page: offset and corrections per player' => sub {
 	$show = shown($p);
 	is $show->{ $p->name }{corrections}, 1, 'one correction counted';
 	is $show->{ $p->name }{offset}, undef, 'measuring again after the correction';
+};
+
+subtest 'a step in the offset (a short stall) is corrected in one go, not by the average across the step' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	for my $off (-0.007, -0.007, -0.008, -0.379, -0.382, -0.383, -0.382, -0.382) {    # seen in the spike after a 0.4 s stall
+		report($p, 5.0 - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	is $p->{calls}[0][0], 'skip', 'behind: skip';
+	cmp_ok abs($p->{calls}[0][1] - 0.382), '<', 0.005, 'by the new offset, 382 ms';
 };
 
 done_testing;
