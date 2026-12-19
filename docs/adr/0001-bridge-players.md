@@ -34,9 +34,23 @@ Setup: `spike/docker-compose.airplay.yml`, with squeezelite `spike1` on the left
 
 Not covered: a real AirPlay speaker (its own output latency, Wi-Fi), AirPlay 2–only devices (squeeze2raop speaks RAOP, AirPlay 1), drift over hours.
 
+## Measured: real AirPlay speakers (LXC 108, 2026-12-19, commit dcc2b6f)
+
+Swiss Classic (AAC, HTTPS), reference a native player; offsets are the loop's first correction after a join (negative: the bridge was behind).
+
+| Player | Join | First correction |
+|---|---|---|
+| 1-Wohnzimmer | speaker switched on | −421 ms (skip) |
+| DENON | speaker switched on | −2506 ms (skip) |
+| DENON | resume after pause, speaker connected | −28 ms (skip) |
+| DENON | station change and back, speaker connected | +37 ms (pause) |
+
+Afterwards both stayed within a few ms of the native players (DENON −2 ms, 1-Wohnzimmer +1 … +2 ms). With the speaker already connected, the 1 s read-ahead lead is right. Switching a speaker on adds the time the bridge needs to set up the AirPlay session, which differs per device (0.4 s and 2.5 s here). A start lead learned per player would carry that set-up time into every later station change, so the lead stays fixed: switching on costs one skip on that speaker, nothing for the others.
+
 ## Considered options
 
 - **Coarse mode for UPnP/Chromecast** ("same start point, no fine correction"): rejected. The relay decides which byte a player gets first, but the renderer's unknown buffer decides when it plays it. The play point is too coarse to see offsets under about 1–2 s, and the only correction left is a restart. The result would still be an audible echo between rooms, and every restart costs the listener seconds of silence.
+- **Start lead learned per player** from its first correction: rejected, see the measurements above (switching on and station changes need different leads).
 - **Keep all bridges out**, as in the first version: rejected for AirPlay, because the bridge behaves like a squeezelite towards Lyrion and the spike shows it syncing.
 
 ## Consequences
