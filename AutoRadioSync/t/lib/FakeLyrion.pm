@@ -13,7 +13,7 @@ BEGIN {
 	$INC{$_} = 1 for qw(
 		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
 		Slim/Utils/Log.pm Slim/Utils/Prefs.pm Slim/Utils/Timers.pm Slim/Networking/Async/HTTP.pm
-		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm
+		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm Slim/Control/Request.pm
 	);
 }
 
@@ -61,6 +61,15 @@ sub get    { $FakeLyrion::prefs{server}{$_[1]} // { bufferSecs => 3 }->{$_[1]} }
 package FakeLyrion::ClientPrefs;
 sub get { my ($self, $k) = @_; $FakeLyrion::prefs{ $self->{c}->id }{$k} // { maintainSync => 1, minSyncAdjust => 10, playDelay => 0, startDelay => 0 }->{$k} }
 
+# notifications: subscribers by filter, and a request as notify passes it
+package Slim::Control::Request;
+our %subscribers;
+sub subscribe   { my ($cb, $filter) = @_; $subscribers{"$cb"} = [$cb, $filter] }
+sub unsubscribe { delete $subscribers{"$_[0]"} }
+package FakeLyrion::Request;
+sub client   { $_[0]{client} }
+sub getParam { $_[0]{ $_[1] } }
+
 package Slim::Utils::Timers;
 our %timers;
 sub setTimer   { my ($obj, $when, $cb) = @_; $timers{"$cb"} = [$obj, $when, $cb] }
@@ -93,6 +102,16 @@ package FakeLyrion;
 
 # MP3 frame, 128 kbit/s, 44.1 kHz, no padding: 417 bytes; $n tags the payload
 sub frame { my $n = shift // 0; pack('C4', 0xFF, 0xFB, 0x90, 0x64) . chr($n % 256) x 413 }
+
+# deliver a notification such as ['playlist', 'pause', 0] (as core's dispatch names it) to matching subscribers
+sub notify {
+	my ($client, $cmd, $sub, $value) = @_;
+	my $req = bless { client => $client, _newvalue => $value }, 'FakeLyrion::Request';
+	for (values %Slim::Control::Request::subscribers) {
+		my ($cb, $f) = @$_;
+		$cb->($req) if grep({ $_ eq $cmd } @{ $f->[0] }) && grep({ $_ eq $sub } @{ $f->[1] || [$sub] });
+	}
+}
 
 # the station's HTTP connection opened by the plugin (latest)
 sub station_http { $http[-1] }

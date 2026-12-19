@@ -6,6 +6,7 @@ package Plugins::AutoRadioSync::Plugin;
 use strict;
 use base qw(Slim::Plugin::Base);
 
+use Slim::Control::Request;
 use Slim::Player::ProtocolHandlers;
 use Slim::Player::Source;
 use Slim::Player::Squeezebox2;
@@ -57,10 +58,12 @@ sub initPlugin {
 	}
 
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + TICK, \&_tick);
+	Slim::Control::Request::subscribe(\&_onResume, [['playlist'], ['pause']]);
 }
 
 sub shutdownPlugin {
 	Slim::Utils::Timers::killTimers(undef, \&_tick);
+	Slim::Control::Request::unsubscribe(\&_onResume);
 	Slim::Player::ProtocolHandlers->registerHandler($_ => $core{$_}) for keys %core;
 }
 
@@ -130,6 +133,18 @@ sub startByte {
 	my $byte = $station->byteAt($pos + $lead) // $station->{total};
 	main::INFOLOG && $log->info(sprintf("%s joins %s at %.3f s", $client->name, $station->{url}, $pos + $lead));
 	return $byte;
+}
+
+# play after pause (core notifies 'playlist pause 0'): radio, no timeshift, so rejoin the others at once like a new listener
+sub _onResume {
+	my $request = shift;
+	return if $request->getParam('_newvalue');
+	my $client = $request->client or return;
+	for my $station (Plugins::AutoRadioSync::Station->all) {
+		next unless $station->{listeners}{ $client->id } && keys %{ $station->{listeners} } > 1;
+		main::INFOLOG && $log->info($client->name . " resumes: rejoining $station->{url}");
+		$client->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($client)]);
+	}
 }
 
 sub _tick {
