@@ -14,10 +14,17 @@ my $prefs = preferences('plugin.autoradiosync');
 # players that take strm p/a/u like a Squeezebox; bridges report model squeezelite too, only their model name tells
 my %native = map { $_ => 1 } qw(squeezebox2 squeezebox3 transporter receiver boom baby fab4 squeezelite squeezeplay);
 
+# players the relay can serve at all (group players of the Groups plugin and bridges cannot)
+sub supported {
+	my $client = shift;
+	return 0 unless $client && $native{ $client->model || '' };
+	return 0 if ($client->modelName || '') =~ /bridge/i;    # shortcut: bridges stay with core until #3
+	return 1;
+}
+
 sub relays {
 	my ($client, $song) = @_;
-	return 0 unless $client && $song && $native{ $client->model || '' };
-	return 0 if ($client->modelName || '') =~ /bridge/i;    # shortcut: bridges stay with core until #3
+	return 0 unless $song && supported($client);
 	return 0 if $prefs->client($client)->get('exclude');    # opted out on its player settings page
 	return 0 if $client->isSynced(1);    # user-made sync groups sync themselves
 	return 0 if $song->duration;         # not live

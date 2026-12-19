@@ -35,7 +35,7 @@ Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without
 
 ## Settings
 
-*Settings → Plugins → AutoRadioSync* lists every player with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → AutoRadioSync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+*Settings → Plugins → AutoRadioSync* lists every player it can sync (Squeezebox-protocol players; not group players or bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → AutoRadioSync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
 
 ## FAQ
 

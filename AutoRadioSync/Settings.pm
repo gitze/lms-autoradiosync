@@ -7,6 +7,7 @@ use strict;
 use base qw(Slim::Web::Settings);
 
 use Plugins::AutoRadioSync::Station;
+use Plugins::AutoRadioSync::HTTP;
 use Slim::Utils::Prefs;
 
 my $prefs = preferences('plugin.autoradiosync');
@@ -18,7 +19,7 @@ sub page { 'plugins/AutoRadioSync/settings.html' }
 sub handler {
 	my ($class, $client, $params) = @_;
 
-	my @players = sort { $a->name cmp $b->name } Slim::Player::Client::clients();
+	my @players = sort { $a->name cmp $b->name } grep { Plugins::AutoRadioSync::HTTP::supported($_) } Slim::Player::Client::clients();
 	if ($params->{saveSettings}) {
 		# an unticked checkbox is not sent at all, so absence means excluded
 		$prefs->client($_)->set('exclude', $params->{ 'sync_' . $_->id } ? 0 : 1) for @players;
