@@ -1,11 +1,15 @@
 package Plugins::AutoRadioSync::Settings;
 
-# Read-only admin page: the hidden station groups, their URL and listening players.
+# Admin page: the hidden station groups with their URL and listening players,
+# and every player with a checkbox to take it out of the relay (default: in).
 
 use strict;
 use base qw(Slim::Web::Settings);
 
 use Plugins::AutoRadioSync::Station;
+use Slim::Utils::Prefs;
+
+my $prefs = preferences('plugin.autoradiosync');
 
 sub name { 'PLUGIN_AUTORADIOSYNC' }
 
@@ -13,6 +17,13 @@ sub page { 'plugins/AutoRadioSync/settings.html' }
 
 sub handler {
 	my ($class, $client, $params) = @_;
+
+	my @players = sort { $a->name cmp $b->name } Slim::Player::Client::clients();
+	if ($params->{saveSettings}) {
+		# an unticked checkbox is not sent at all, so absence means excluded
+		$prefs->client($_)->set('exclude', $params->{ 'sync_' . $_->id } ? 0 : 1) for @players;
+	}
+	$params->{players} = [ map { { id => $_->id, name => $_->name, sync => $prefs->client($_)->get('exclude') ? 0 : 1 } } @players ];
 
 	$params->{stations} = [
 		sort { $a->{url} cmp $b->{url} }

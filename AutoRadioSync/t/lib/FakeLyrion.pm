@@ -59,9 +59,16 @@ sub import { no strict 'refs'; *{ caller() . '::preferences' } = sub { bless {},
 sub client { my ($self, $c) = @_; bless { c => $c }, 'FakeLyrion::ClientPrefs' }
 sub get    { $FakeLyrion::prefs{server}{$_[1]} // { bufferSecs => 3 }->{$_[1]} }
 package FakeLyrion::ClientPrefs;
+sub set { my ($self, $k, $v) = @_; $FakeLyrion::prefs{ $self->{c}->id }{$k} = $v }
 sub get { my ($self, $k) = @_; $FakeLyrion::prefs{ $self->{c}->id }{$k} // { maintainSync => 1, minSyncAdjust => 10, playDelay => 0, startDelay => 0 }->{$k} }
 
 # notifications: subscribers by filter, and a request as notify passes it
+package Slim::Web::Settings;
+sub new     { }
+sub handler { $_[2] }    # the params the page would be rendered with
+package Slim::Player::Client;
+our @clients;
+sub clients { @clients }
 package Slim::Control::Request;
 our %subscribers;
 sub subscribe   { my ($cb, $filter) = @_; $subscribers{"$cb"} = [$cb, $filter] }

@@ -17,9 +17,20 @@
 		[% END %]
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_AUTORADIOSYNC_SYNC_PLAYERS" desc="PLUGIN_AUTORADIOSYNC_SYNC_PLAYERS_DESC" %]
+		[% FOREACH p = players %]
+		<div>
+			<input type="checkbox" name="sync_[% p.id | html %]" id="sync_[% p.id | html %]" value="1" [% IF p.sync %]checked="checked"[% END %] class="stdedit" />
+			<label for="sync_[% p.id | html %]">[% p.name | html %]</label>
+		</div>
+		[% END %]
+	[% END %]
+
 	<script>
-	// Read-only page: reload every 10 s as a GET (location.reload could re-POST the settings form).
-	setTimeout(function () { location.replace(location.href); }, 10000);
+	// Reload every 10 s as a GET (location.reload could re-POST the settings form),
+	// but not once a checkbox was changed, so an unsaved change is not lost.
+	var arsReload = setTimeout(function () { location.replace(location.href); }, 10000);
+	document.addEventListener('change', function () { clearTimeout(arsReload); });
 	</script>
 
 [% PROCESS settings/footer.html %]

@@ -37,3 +37,11 @@ PLUGIN_AUTORADIOSYNC_EXCLUDE
 PLUGIN_AUTORADIOSYNC_EXCLUDE_DESC
 	DE	Der Player spielt Radio dann direkt, wie ohne Plugin. Gilt ab dem nächsten Start eines Senders.
 	EN	The player then plays radio directly, as without the plugin. Takes effect the next time a station starts.
+
+PLUGIN_AUTORADIOSYNC_SYNC_PLAYERS
+	DE	Player synchronisieren
+	EN	Sync players
+
+PLUGIN_AUTORADIOSYNC_SYNC_PLAYERS_DESC
+	DE	Angehakte Player spielen Radio über AutoRadioSync und laufen synchron mit anderen Playern auf demselben Sender. Ohne Haken spielt ein Player Radio direkt, wie ohne Plugin. Die Änderung gilt ab dem nächsten Senderstart.
+	EN	Ticked players play radio through AutoRadioSync and stay in sync with other players on the same station. Unticked players play radio directly, as without the plugin. A change takes effect the next time a station starts.
