@@ -87,4 +87,16 @@ subtest 'players never get ICY metadata' => sub {
 	is $s->getMetadataFor(undef, $url)->{title}, 'X - Y', 'title comes from the metadata';
 };
 
+subtest 'a listener without others starts with headroom behind the live edge' => sub {
+	my $url = 'arsync://radio.test/headroom';
+	my $first = $PH->new({ url => $url, client => FakeLyrion::Client->new('h1') });
+	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 400), 'icy-br' => 128);    # 166800 bytes
+	$first->close;    # station stays open for a while without listeners
+
+	# bufferSecs 3 + 1 s = 64000 bytes behind 166800: byte 102800 is inside frame 247,
+	# so the first whole frame is frame 248
+	my $audio = FakeLyrion::drain($PH->new({ url => $url, client => FakeLyrion::Client->new('h2') }));
+	is ord substr($audio, 4, 1), 248, 'starts 4 s behind live, on a frame';
+};
+
 done_testing;

@@ -85,7 +85,12 @@ sub reference {
 sub startByte {
 	my ($station, $client) = @_;
 	my (undef, $pos) = reference($station, $client);
-	return $station->{total} unless defined $pos;
+
+	# nobody to follow: start bufferSecs + 1 s behind live, so short station stalls don't run it dry
+	if (!defined $pos) {
+		my $byte = $station->{total} - (($prefs->get('bufferSecs') || 3) + 1) * $station->{bps};
+		return $byte > $station->{base} ? $byte : $station->{base};
+	}
 
 	my $byte = int(($pos + LEAD) * $station->{bps});
 	$byte = $station->{base}  if $byte < $station->{base};
