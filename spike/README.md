@@ -34,6 +34,23 @@ The jumps in the last case were buffer underruns on `spike2` (its elapsed time f
 - Starting at the same moment is not enough: CDN node and buffer decide the offset (100 ms to several seconds).
 - One shared source (the relay) removes the node differences, but **a stall on one player still pushes it seconds behind**. Small `skipAhead`/`pauseForInterval` steps cannot fix that; the relay needs a large-offset path (restart that player at the current station position).
 
+## Relay results (2026-12-19, same setup, plugin at commit 400e49f)
+
+| Case | Offset |
+|---|---|
+| second player joins | +1 … +25 ms |
+| second player stops and rejoins (6 times) | −0.8 … +24 ms |
+| 8 min steady after that, every 25 s | −2.0 … +3.1 ms |
+
+Findings that shaped the code:
+
+- `Slim::Networking::Async::HTTP` always sends `Icy-Metadata: 1`; unstripped metadata reached the decoder (+70 … +220 ms errors).
+- Load balancers (SRF: `livestreaming-node-N`) redirect each player elsewhere; stations are keyed by the URL before the redirect.
+- Play points come in bursts that are off by 0.4 … 13 s for several seconds while the audio is fine. The loop therefore needs 3 agreeing readings for small steps and 15 for steps over 1 s.
+- `measure.py` reported −1 ms as +23776 ms until its lag range was limited to the recording length.
+
+Not explained yet: one skip of 1.15 s (after 15 agreeing readings) left no trace in the audio, and the last reading of the run was −1447 ms (quality 0.80). Watch for this on real players.
+
 ## Next
 
-Control the start time of an ungrouped player from a plugin (the open risk in DESIGN.md) and measure a relay-fed pair with this setup.
+Listening test on real players (own clocks, so drift is included).

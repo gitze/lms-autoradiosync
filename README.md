@@ -31,7 +31,7 @@ Everything else keeps playing exactly as today, just without sync:
 
 ## Installation
 
-Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without `t/`) into the `Plugins` folder of Lyrion's cache directory (for the Debian package: `/var/lib/squeezeboxserver/cache/Plugins/`) and restart Lyrion. Settings → Plugins → AutoRadioSync lists the stations it relays and their players. To remove it, delete the folder and restart.
+Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without `t/`) into Lyrion's folder for manually installed plugins and restart Lyrion. For the Debian package that is `/var/lib/squeezeboxserver/Plugins/` (create it, owner `squeezeboxserver`); for the Docker image `/config/cache/Plugins/`. Settings → Plugins → AutoRadioSync lists the stations it relays and their players. To remove it, delete the folder and restart.
 
 ## Settings
 
