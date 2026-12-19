@@ -1,0 +1,20 @@
+[% PROCESS settings/header.html %]
+
+	[% WRAPPER setting title="PLUGIN_AUTORADIOSYNC_GROUPS" desc="PLUGIN_AUTORADIOSYNC_GROUPS_DESC" %]
+		[% IF stations.size %]
+		<table>
+			<tr><th>[% "PLUGIN_AUTORADIOSYNC_STATION" | string %]</th><th>URL</th><th>[% "PLUGIN_AUTORADIOSYNC_PLAYERS" | string %]</th></tr>
+			[% FOREACH s = stations %]
+			<tr>
+				<td>[% s.title | html %] ([% s.kbps %] kbit/s)</td>
+				<td>[% s.url | html %]</td>
+				<td>[% IF s.players.size %][% s.players.join(', ') | html %][% ELSE %][% "PLUGIN_AUTORADIOSYNC_CLOSING" | string %][% END %]</td>
+			</tr>
+			[% END %]
+		</table>
+		[% ELSE %]
+		[% "PLUGIN_AUTORADIOSYNC_NONE" | string %]
+		[% END %]
+	[% END %]
+
+[% PROCESS settings/footer.html %]

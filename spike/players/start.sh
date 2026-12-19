@@ -3,6 +3,7 @@
 # channel, player 2 into its right, so one recording of rec.monitor holds both
 # players sample-aligned.
 set -e
+rm -rf "$HOME/.config/pulse" /tmp/pulse-*  # stale runtime files break a container restart
 pulseaudio -D --exit-idle-time=-1 --log-target=stderr
 sleep 1
 pactl load-module module-null-sink sink_name=rec rate=44100 channels=2 >/dev/null

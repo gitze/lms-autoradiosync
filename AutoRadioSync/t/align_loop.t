@@ -1,0 +1,80 @@
+#!/usr/bin/perl
+# Seam 4: the alignment loop (_tick) against fake players reporting play points.
+use strict;
+use warnings;
+use Test::More;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use FakeLyrion;
+
+my $root = "$FindBin::Bin/..";
+unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
+require Plugins::AutoRadioSync::Plugin;
+
+my $PH = 'Plugins::AutoRadioSync::ProtocolHandler';
+my $n  = 0;
+
+# two players on a fresh station, both started on the first frame
+sub pair {
+	my $url = 'arsync://radio.test/loop' . ++$n;
+	my ($ref, $p) = map { FakeLyrion::Client->new("$_$n") } qw(ref p);
+	my $s1 = $PH->new({ url => $url, client => $ref });
+	my $s2 = $PH->new({ url => $url, client => $p });
+	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 400), 'icy-br' => 128);
+	$s1->{since} -= 10;    # ref is the older listener
+	FakeLyrion::drain($_) for $s1, $s2;
+	return ($ref, $p, $s1, $s2);
+}
+
+# play point as a player reports it: it has played $elapsed s, reported $age s ago
+sub report { my ($c, $elapsed, $age) = @_; my $t = Time::HiRes::time() - ($age // 0); $c->{pp} = [$t, $t - $elapsed, $elapsed] }
+
+subtest 'a correction is sent for a real offset (sanity)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	report($p, 5.0 - $s2->{start} / 16000 + 0.200);    # 200 ms ahead
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	is $p->{calls}[0][0], 'pause', 'ahead: pause';
+	cmp_ok abs($p->{calls}[0][1] - 0.2), '<', 0.002, 'by 200 ms';
+};
+
+subtest 'a play point from before the stream started is ignored' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	# the player rejoined; its last status is still from the old stream
+	my $t = $s2->{since} - 0.5;
+	$p->{pp} = [$t, $t - 2, 2];
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is_deeply $p->{calls}, [], 'no correction from a stale play point';
+};
+
+subtest 'no correction while a player is running dry' => sub {
+	for my $dry (qw(p ref)) {
+		my ($ref, $p, undef, $s2) = pair();
+		report($ref, 5.0);
+		report($p, 5.0 - $s2->{start} / 16000 + 0.200);
+		($dry eq 'p' ? $p : $ref)->{obf} = 0;    # output buffer empty: it stalls, its position is not reliable
+		Plugins::AutoRadioSync::Plugin::_tick();
+		is_deeply $p->{calls}, [], "no correction when $dry runs dry";
+	}
+};
+
+subtest 'a player far behind (e.g. back from pause) restarts at the others position' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{start} / 16000 - 15);    # 15 s behind
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
+};
+
+subtest 'a paused player is left alone' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	report($p, 5.0 - $s2->{start} / 16000 - 2);
+	$p->{paused} = 1;
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is_deeply $p->{calls}, [], 'no correction while paused';
+};
+
+done_testing;

@@ -1,0 +1,94 @@
+package FakeLyrion;
+
+# Stand-ins for the Lyrion boundaries the plugin talks to: HTTP to the radio
+# station, timers, logging, prefs and the player's play point. The plugin's
+# own modules run for real on top of them.
+
+use strict;
+use warnings;
+use Time::HiRes;
+use HTTP::Headers;
+
+BEGIN {
+	$INC{$_} = 1 for qw(
+		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
+		Slim/Utils/Log.pm Slim/Utils/Prefs.pm Slim/Utils/Timers.pm Slim/Networking/Async/HTTP.pm
+	);
+}
+
+no warnings 'once';
+*main::INFOLOG  = sub () { 0 };
+*main::DEBUGLOG = sub () { 0 };
+*main::WEBUI    = sub () { 0 };
+
+our (@http, %prefs);
+
+package Slim::Plugin::Base;          sub initPlugin {}
+package Slim::Player::ProtocolHandlers; sub registerHandler {}
+package Slim::Player::Squeezebox2;   sub playPoint { $_[0]->{pp} }
+package Slim::Player::Source;        sub playingSongIndex { 0 }
+
+package Slim::Utils::Log;
+sub addLogCategory { bless {}, __PACKAGE__ }
+sub logger         { bless {}, __PACKAGE__ }
+sub AUTOLOAD       { }    # info, warn, error, debug, is_debug ...
+sub import {
+	no strict 'refs';
+	*{ caller() . '::logger' } = \&logger;
+}
+
+package Slim::Utils::Prefs;
+sub import { no strict 'refs'; *{ caller() . '::preferences' } = sub { bless {}, __PACKAGE__ } }
+sub client { my ($self, $c) = @_; bless { c => $c }, 'FakeLyrion::ClientPrefs' }
+package FakeLyrion::ClientPrefs;
+sub get { my ($self, $k) = @_; $FakeLyrion::prefs{ $self->{c}->id }{$k} // { maintainSync => 1, minSyncAdjust => 10, playDelay => 0 }->{$k} }
+
+package Slim::Utils::Timers;
+our %timers;
+sub setTimer   { my ($obj, $when, $cb) = @_; $timers{"$cb"} = [$obj, $when, $cb] }
+sub killTimers { my ($obj, $cb) = @_; delete $timers{"$cb"} }
+
+package Slim::Networking::Async::HTTP;
+sub new          { my $s = bless {}, shift; push @FakeLyrion::http, $s; $s }
+sub send_request { $_[0]->{args} = $_[1] }
+sub disconnect   { $_[0]->{closed} = 1 }
+sub response     { $_[0]->{response} }
+
+package FakeLyrion::Response;
+sub headers { $_[0]->{headers} }
+
+package FakeLyrion::Client;
+sub new      { my ($c, $id) = @_; bless { id => $id, calls => [] }, $c }
+sub id       { $_[0]{id} }
+sub name     { $_[0]{id} }
+sub requestStatus   { }
+sub outputBufferFullness { $_[0]{obf} // 1_000_000 }    # bytes of decoded audio waiting
+sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }
+sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }
+sub execute          { push @{ $_[0]{calls} }, $_[1] }
+sub isPlaying        { $_[0]{paused} ? 0 : 1 }
+
+package FakeLyrion;
+
+# MP3 frame, 128 kbit/s, 44.1 kHz, no padding: 417 bytes; $n tags the payload
+sub frame { my $n = shift // 0; pack('C4', 0xFF, 0xFB, 0x90, 0x64) . chr($n % 256) x 413 }
+
+# the station's HTTP connection opened by the plugin (latest)
+sub station_http { $http[-1] }
+
+# send response headers once, then audio chunks, through the plugin's onStream callback
+sub feed {
+	my ($http, $data, %headers) = @_;
+	$http->{response} ||= bless { headers => HTTP::Headers->new(%headers) }, 'FakeLyrion::Response';
+	$http->{args}{onStream}->($http, \$data);
+}
+
+# read everything a stream has right now
+sub drain {
+	my $stream = shift;
+	my ($out, $buf) = ('');
+	while (defined(my $n = $stream->sysread($buf, 4096))) { last unless $n; $out .= $buf }
+	return $out;
+}
+
+1;

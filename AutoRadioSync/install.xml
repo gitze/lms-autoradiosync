@@ -8,9 +8,10 @@
 	<creator>itze</creator>
 	<defaultState>enabled</defaultState>
 	<type>2</type>
+	<optionsURL>plugins/AutoRadioSync/settings.html</optionsURL>
 	<targetApplication>
 		<id>SqueezeCenter</id>
-		<minVersion>8.0</minVersion>
+		<minVersion>9.0</minVersion>
 		<maxVersion>*</maxVersion>
 	</targetApplication>
 </extensions>

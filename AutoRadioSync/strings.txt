@@ -5,3 +5,27 @@ PLUGIN_AUTORADIOSYNC
 PLUGIN_AUTORADIOSYNC_DESC
 	DE	Player, die denselben Radiosender spielen, laufen automatisch synchron. Pause, Stopp, Lautstärke und Senderwechsel bleiben pro Player.
 	EN	Players playing the same radio station play in sync automatically. Pause, stop, volume and station changes stay per player.
+
+PLUGIN_AUTORADIOSYNC_GROUPS
+	DE	Aktive Sender-Gruppen
+	EN	Active station groups
+
+PLUGIN_AUTORADIOSYNC_GROUPS_DESC
+	DE	Sender, die das Plugin gerade weiterleitet, und die Player, die sie synchron hören. Seite neu laden zum Aktualisieren.
+	EN	Stations the plugin is relaying right now and the players listening to them in sync. Reload the page to refresh.
+
+PLUGIN_AUTORADIOSYNC_STATION
+	DE	Sender
+	EN	Station
+
+PLUGIN_AUTORADIOSYNC_PLAYERS
+	DE	Player
+	EN	Players
+
+PLUGIN_AUTORADIOSYNC_CLOSING
+	DE	keine (wird in Kürze geschlossen)
+	EN	none (closing shortly)
+
+PLUGIN_AUTORADIOSYNC_NONE
+	DE	Im Moment wird kein Sender weitergeleitet.
+	EN	No station is being relayed right now.

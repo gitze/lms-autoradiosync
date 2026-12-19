@@ -1,0 +1,90 @@
+#!/usr/bin/perl
+# Seam 3: the relay stream a player reads (Station + ProtocolHandler->sysread),
+# fed through a fake HTTP connection to the station.
+use strict;
+use warnings;
+use Test::More;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use FakeLyrion;
+
+# load Plugins::AutoRadioSync::* from the plugin folder
+my $root = "$FindBin::Bin/..";
+unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
+require Plugins::AutoRadioSync::Plugin;
+
+my $PH  = 'Plugins::AutoRadioSync::ProtocolHandler';
+my $url = 'arsync://radio.test/live';
+my $frames = sub { join '', map { FakeLyrion::frame($_) } @_ };
+
+subtest 'a player that stops and starts the station again gets audio again' => sub {
+	my $p1 = FakeLyrion::Client->new('p1');
+	my $first = $PH->new({ url => $url, client => $p1 });
+	my $http = FakeLyrion::station_http();
+	FakeLyrion::feed($http, $frames->(1 .. 3));
+	ok length FakeLyrion::drain($first), 'first stream plays';
+
+	$first->close;
+	my $again = $PH->new({ url => $url, client => $p1 });
+	FakeLyrion::feed($http, $frames->(4 .. 6));
+	ok length FakeLyrion::drain($again), 'second stream plays';
+};
+
+subtest 'a player that rejoins while another keeps playing gets audio again' => sub {
+	my $url = 'arsync://radio.test/rejoin';
+	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(a1 a2);
+
+	my $s1 = $PH->new({ url => $url, client => $p1 });
+	my $http = FakeLyrion::station_http();
+	FakeLyrion::feed($http, $frames->(1 .. 200), 'icy-br' => 128);    # ~5.2 s
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];    # p1 has played 2 s
+
+	my $s2 = $PH->new({ url => $url, client => $p2 });
+	ok length FakeLyrion::drain($s2), 'p2 joins and plays';
+
+	$s2->close;
+	my $again = $PH->new({ url => $url, client => $p2 });
+	FakeLyrion::feed($http, $frames->(201 .. 210));
+	ok length FakeLyrion::drain($again), 'p2 rejoins and plays';
+};
+
+subtest 'a new listener starts on a frame just ahead of where the others play' => sub {
+	my $url = 'arsync://radio.test/join';
+	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(j1 j2);
+
+	my $s1 = $PH->new({ url => $url, client => $p1 });
+	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 200), 'icy-br' => 128);
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+
+	# p1 is at 2.0 s; with 0.3 s lead p2 starts at 2.3 s = byte 36800, inside
+	# frame 89 (417-byte frames from 1), so its first whole frame is frame 90
+	my $audio = FakeLyrion::drain($PH->new({ url => $url, client => $p2 }));
+	is substr($audio, 0, 4), pack('C4', 0xFF, 0xFB, 0x90, 0x64), 'starts with a frame header';
+	is ord substr($audio, 4, 1), 90, 'first frame is frame 90';
+};
+
+subtest 'players never get ICY metadata' => sub {
+	my $url  = 'arsync://radio.test/icy';
+	my $s    = $PH->new({ url => $url, client => FakeLyrion::Client->new('m1') });
+	my $http = FakeLyrion::station_http();
+	my $audio = $frames->(1 .. 4);
+	my $meta  = "StreamTitle='X - Y';";
+	$meta .= "\0" x (16 - length($meta) % 16);
+
+	# metadata block after every 1000 audio bytes
+	my $wire = '';
+	for (my $i = 0; $i < length $audio; $i += 1000) {
+		$wire .= substr($audio, $i, 1000);
+		$wire .= chr(length($meta) / 16) . $meta if $i + 1000 <= length $audio;
+	}
+	FakeLyrion::feed($http, $wire, 'icy-metaint' => 1000);
+
+	is FakeLyrion::drain($s), $audio, 'audio arrives without metadata';
+	is $s->getMetadataFor(undef, $url)->{title}, 'X - Y', 'title comes from the metadata';
+};
+
+done_testing;
