@@ -23,8 +23,9 @@ use constant TICK       => 1.0;
 use constant LEAD       => 0.3;    # guessed start-up time of a new player; the correction loop removes the rest
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
-use constant AGREE_N    => 3;      # readings in a row ...
-use constant AGREE      => 0.030;  # ... within this many seconds of each other
+use constant AVG_N      => 8;      # small offsets: average this many readings ...
+use constant SIGNIFICANT => 3;     # ... and act only if the mean is this many standard errors from 0
+use constant AGREE      => 0.030;  # large offsets: readings must lie within this many seconds of each other
 use constant LARGE      => 1.0;    # offsets above this (s) ...
 use constant AGREE_LARGE => 15;    # ... need this many agreeing readings
 use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
@@ -150,16 +151,25 @@ sub _tick {
 			my $pos = position($l);
 			next unless defined $pos;
 
-			# act only on AGREE_N readings in a row that agree: single play points can be off by seconds
+			# play points are noisy (+-20 ms on TECHO5) and can be off by seconds now and then
 			my $seen = $l->{deltas} ||= [];
 			push @$seen, $pos - $refPos;
 			shift @$seen while @$seen > AGREE_LARGE;
-			my $agree = sub { my @d = sort { $a <=> $b } @$seen[ -$_[0] .. -1 ]; $d[-1] - $d[0] <= AGREE ? $d[ $_[0] / 2 ] : undef };
-			next unless @$seen >= AGREE_N;
-			my $delta = $agree->(AGREE_N);
-			next unless defined $delta;
-			# wrong play points come in bursts of seconds; a real stall stays, so large steps wait longer
-			next if abs($delta) > LARGE && !(@$seen == AGREE_LARGE && defined $agree->(AGREE_LARGE));
+			next unless @$seen >= AVG_N;
+			my @w = @$seen[ -AVG_N() .. -1 ];
+			my $mean = 0; $mean += $_ / AVG_N for @w;
+			my $var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
+			my $delta = $mean;
+			if (abs($mean) > LARGE) {
+				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
+				next unless @$seen == AGREE_LARGE;
+				my @d = sort { $a <=> $b } @$seen;
+				next if $d[-1] - $d[0] > AGREE;
+				$delta = $d[ @d / 2 ];
+			}
+			else {
+				next if abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
+			}
 
 			my $act = Plugins::AutoRadioSync::Align::correction($delta, ($prefs->client($client)->get('minSyncAdjust') || 0) / 1000) or next;
 			my ($what, $secs) = @$act;

@@ -33,7 +33,7 @@ subtest 'a correction is sent for a real offset (sanity)' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
 	report($p, 5.0 - $s2->{startSec} + 0.200);    # 200 ms ahead
-	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;    # three readings that agree
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;    # eight readings that agree
 	is scalar @{ $p->{calls} }, 1, 'one correction';
 	is $p->{calls}[0][0], 'pause', 'ahead: pause';
 	cmp_ok abs($p->{calls}[0][1] - 0.2), '<', 0.002, 'by 200 ms';
@@ -45,7 +45,7 @@ subtest 'a play point from before the stream started is ignored' => sub {
 	# the player rejoined; its last status is still from the old stream
 	my $t = $s2->{since} - 0.5;
 	$p->{pp} = [$t, $t - 2, 2];
-	Plugins::AutoRadioSync::Plugin::_tick();
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
 	is_deeply $p->{calls}, [], 'no correction from a stale play point';
 };
 
@@ -55,7 +55,7 @@ subtest 'no correction while a player is running dry' => sub {
 		report($ref, 5.0);
 		report($p, 5.0 - $s2->{startSec} + 0.200);
 		($dry eq 'p' ? $p : $ref)->{obf} = 0;    # output buffer empty: it stalls, its position is not reliable
-		Plugins::AutoRadioSync::Plugin::_tick();
+		Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
 		is_deeply $p->{calls}, [], "no correction when $dry runs dry";
 	}
 };
@@ -73,14 +73,14 @@ subtest 'a paused player is left alone' => sub {
 	report($ref, 5.0);
 	report($p, 5.0 - $s2->{startSec} - 2);
 	$p->{paused} = 1;
-	Plugins::AutoRadioSync::Plugin::_tick();
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
 	is_deeply $p->{calls}, [], 'no correction while paused';
 };
 
 subtest 'readings that disagree are not acted on' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
-	for my $off (0.000, -0.391, -1.826, -2.074, -1.512) {    # a burst of bad play points, seen in the spike
+	for my $off (0.000, -0.391, -1.826, -2.074, -1.512, -0.010, 0.005, -1.900) {    # a burst of bad play points, seen in the spike
 		report($p, 5.0 - $s2->{startSec} + $off);
 		Plugins::AutoRadioSync::Plugin::_tick();
 	}
@@ -93,6 +93,28 @@ subtest 'a large offset that lasts only a few seconds is not acted on' => sub {
 	report($p, 20.0 - $s2->{startSec} - 4.4);    # seen in the spike: bursts of agreeing but wrong play points
 	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
 	is_deeply $p->{calls}, [], 'no skip';
+};
+
+subtest 'noise around zero, as from real TECHO5 players, is not corrected' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	for my $off (0.014, -0.019, 0.004, -0.010, 0.012, 0.011, -0.010, 0.008, -0.015, 0.018, -0.006, 0.013) {    # seen on the server
+		report($p, 5.0 - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is_deeply $p->{calls}, [], 'no correction';
+};
+
+subtest 'a real offset under the noise is still found and corrected once' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 5.0);
+	for my $off (0.214, 0.181, 0.204, 0.190, 0.212, 0.211, 0.190, 0.198) {    # 200 ms +- noise
+		report($p, 5.0 - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	is $p->{calls}[0][0], 'pause', 'ahead: pause';
+	cmp_ok abs($p->{calls}[0][1] - 0.200), '<', 0.005, 'by the average, 200 ms';
 };
 
 done_testing;
