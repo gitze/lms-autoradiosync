@@ -1,0 +1,11 @@
+# Load test (#15): more players besides spike1/spike2, which measure.py still records.
+# docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --build
+services:
+  extra:
+    build: players
+    depends_on: [lms]
+    entrypoint: ["/bin/sh", "/extra.sh"]
+    environment:
+      EXTRA: ${EXTRA:-10}
+    volumes:
+      - ./players/extra.sh:/extra.sh:ro
