@@ -10,7 +10,7 @@ Each player opens its own connection to the radio server at a different moment, 
 
 ## Why not Lyrion sync groups
 
-The first idea (v1, commit `4cc6c98`, never tested) put players on the same station into a Lyrion sync group automatically. That was dropped:
+The first idea (v1, commit `2001c5d`, never tested) put players on the same station into a Lyrion sync group automatically. That was dropped:
 
 - Adding a player to a *playing* sync group restarts the stream for the whole group (`StreamingController::sync` → `_JumpToTime(restartIfNoSeek)`): 2–5 s of silence for everyone already listening. Lyrion has no mid-stream join; `noRestart` leaves the new player silent forever on a live stream.
 - Sync group members share the playlist and transport (pause, stop, station change), so every such command had to be intercepted and the player taken out first.
