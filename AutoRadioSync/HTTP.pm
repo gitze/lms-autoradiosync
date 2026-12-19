@@ -32,10 +32,11 @@ sub canDirectStreamSong {
 	return $class->SUPER::canDirectStreamSong(@_);
 }
 
-# the relay stream for Song::open's arguments, or undef to let core open it
+# the relay stream for Song::open's arguments, or undef to let core open it;
+# a transcoding player gets it too: core pipes it into that player's own transcoder (stream mode I)
 sub relayed {
 	my $args = shift;
-	return unless (($args->{transcoder} || {})->{command} || '') eq '-' && relays($args->{client}, $args->{song});
+	return unless relays($args->{client}, $args->{song});
 	return Plugins::AutoRadioSync::ProtocolHandler->new($args);
 }
 

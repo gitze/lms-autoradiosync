@@ -21,13 +21,15 @@ AutoRadioSync makes this invisible:
 
 - Lyrion Music Server 9.0 or newer
 - Squeezebox-protocol players: Squeezebox hardware (Touch, Radio, Boom, Classic, Transporter), squeezelite, piCorePlayer, SqueezeAMP
-- Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser and your favorites)
+- Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser, RadioNet and your favorites, and the AAC and MP3 channels of Radio Paradise)
+
+A player Lyrion converts the stream for (a bitrate limit, or a format it cannot play) takes part too, but sounds about 25 to 40 ms later than the others: the time the converter needs. *Player settings → Synchronization → Player Audio Delay* on that player (e.g. 37 for a 112 kbps limit) brings it closer.
 
 Everything else keeps playing exactly as today, just without sync:
 
 - players connected through a bridge (UPnP/DLNA, Chromecast, AirPlay)
 - players you grouped yourself in Lyrion (they stay in sync with each other, as before)
-- HLS/DASH stations and stations from plugins with their own protocol
+- HLS/DASH stations and stations from plugins with their own protocol (e.g. BBC Sounds, PlayHLS, Times Radio, the lossless channels of Radio Paradise)
 
 ## Installation
 

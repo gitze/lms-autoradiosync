@@ -55,6 +55,12 @@ is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as
 is play($H, $c->(), type => 'aac'), 'relay', 'aac (ADTS) is relayed';
 is play($H, $c->(), type => 'ogg'), 'direct', 'ogg: as core';
 
+# core pipes what new() returns into the player's own transcoder (stream mode I), so a transcoding player can share the relay
+my $lame = { command => '[lame] --silent -q 9 -B 64 --mp3input - -', streamMode => 'I' };
+my $song = FakeLyrion::Song->new(url => 'http://radio.test/live' . ++$n);
+isa_ok $H->new({ url => $song->streamUrl, client => $c->(), song => $song, transcoder => $lame }), $RELAY,
+	'a player with a bitrate limit (transcoded by lame)';
+
 subtest 'players redirected to different servers of one station share a relay' => sub {
 	my @s = map {
 		my $song = FakeLyrion::Song->new(url => "http://node-$_.radio.test/live", redir => 'http://radio.test/lb');
