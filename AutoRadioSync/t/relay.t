@@ -226,6 +226,27 @@ subtest 'a stream core drops without close does not keep the player on the stati
 	}
 };
 
+# #29: C-3PO's probe on every newsong opens a stream and closes it unread
+subtest 'only a stream that is read logs its join' => sub {
+	my $url = 'http://radio.test/joinlog';
+	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(jl1 jl2);
+	my $s1 = FakeLyrion::tune($url, $p1);
+	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 200), 'icy-br' => 128);
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+
+	local $FakeLyrion::infolog = 1;
+	local @FakeLyrion::info;
+	my $joins = sub { grep { /^jl2 joins / } @FakeLyrion::info };
+	FakeLyrion::tune($url, $p2)->close;
+	is scalar $joins->(), 0, 'a stream closed unread logs no join';
+	my $s2 = FakeLyrion::tune($url, $p2);
+	FakeLyrion::drain($s2);
+	FakeLyrion::drain($s2);
+	is_deeply [$joins->()], ["jl2 joins $url at 2.300 s"], 'a stream that is read logs it once';
+};
+
 subtest 'core can stop a stream' => sub {
 	my $s = FakeLyrion::tune('http://radio.test/stop', FakeLyrion::Client->new('st'));
 	# Slim::Networking::IO::Select::_remove reads the watcher slot of the handle's glob

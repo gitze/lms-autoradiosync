@@ -32,10 +32,12 @@ sub new {
 	my $station = Plugins::AutoRadioSync::Station->get($url, $url =~ m{^https?://}i ? $url : $args->{song}->streamUrl);
 
 	my $self = bless Symbol::gensym(), $class;
+	my ($pos, $joins) = Plugins::AutoRadioSync::Plugin::startByte($station, $client);
 	%$self = (
 		station => $station,
 		client  => $client,
-		pos     => Plugins::AutoRadioSync::Plugin::startByte($station, $client),
+		pos     => $pos,
+		joins   => $joins,    # logged on the first read: C-3PO's probe opens a stream and closes it unread (#29)
 		since   => Time::HiRes::time(),
 	);
 
@@ -78,6 +80,7 @@ sub sysread {
 		$self->{pos} = $self->{start} = $start;
 		$self->{startSec} = $sec;
 		main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s first frame at %d (%.3f s)", $self->{client}->name, $start, $sec));
+		main::INFOLOG && defined $self->{joins} && Slim::Utils::Log::logger('plugin.autoradiosync')->info(sprintf("%s joins %s at %.3f s", $self->{client}->name, $s->{url}, $self->{joins}));
 	}
 
 	my $avail = $s->{total} - $self->{pos};
