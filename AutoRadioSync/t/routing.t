@@ -49,7 +49,8 @@ my $pcp = $c->(); $pcp->{modelName} = 'SqueezeLite-pCP';
 is play($H, $pcp), 'relay', 'piCorePlayer is relayed';
 
 is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as core';
-is play($H, $c->(), type => 'aac'), 'direct', 'aac: as core for now';
+is play($H, $c->(), type => 'aac'), 'relay', 'aac (ADTS) is relayed';
+is play($H, $c->(), type => 'ogg'), 'direct', 'ogg: as core';
 
 subtest 'players redirected to different servers of one station share a relay' => sub {
 	my @s = map {

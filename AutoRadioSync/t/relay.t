@@ -83,6 +83,22 @@ subtest 'a player with a start delay starts that much further ahead' => sub {
 	is ord substr($audio, 4, 1), 97, 'first frame is frame 97';
 };
 
+subtest 'an AAC station: a new listener starts on an ADTS frame' => sub {
+	my $url = 'arsync://radio.test/aac';
+	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(a1 a2);
+	# 96 kbit/s = 12000 B/s; ADTS frames of 300 bytes, tagged 1, 2, ...
+	my $adts = sub { join '', map { pack('C7', 0xFF, 0xF1, 0x4C, 0x80, 300 >> 3, ((300 & 7) << 5) | 0x1F, 0xFC) . chr($_ % 256) x 293 } @_ };
+	my $s1 = $PH->new({ url => $url, client => $p1 });
+	FakeLyrion::feed(FakeLyrion::station_http(), $adts->(1 .. 200), 'icy-br' => 96);
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+
+	# 2.0 s + 0.3 s lead = byte 27600 = 92 x 300 bytes: exactly the start of frame 93
+	my $audio = FakeLyrion::drain($PH->new({ url => $url, client => $p2 }));
+	is ord substr($audio, 7, 1), 93, 'first frame is frame 93';
+};
+
 subtest 'players never get ICY metadata' => sub {
 	my $url  = 'arsync://radio.test/icy';
 	my $s    = $PH->new({ url => $url, client => FakeLyrion::Client->new('m1') });

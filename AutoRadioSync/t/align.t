@@ -27,4 +27,15 @@ is_deeply $c->(0.05, 0), ['pause', 0.05], 'ahead: pause';
 is_deeply $c->(-0.05, 0), ['skip', 0.05], 'behind: skip ahead';
 is_deeply $c->(-12, 0), ['restart', 12], 'more than 10 s: restart';
 
+# AAC in ADTS: MPEG-4 LC, 48 kHz, stereo, no CRC; $len counts the 7-byte header
+sub adts {
+	my ($len, $tag) = @_;
+	pack('C7', 0xFF, 0xF1, 0x4C, 0x80 | ($len >> 11), ($len >> 3) & 0xFF, (($len & 7) << 5) | 0x1F, 0xFC) . chr($tag // 0) x ($len - 7);
+}
+my $aac = adts(300);
+is $A->can('frameLength')->(\$aac, 0), 300, 'ADTS frame length from its header';
+my $abuf = "\xFF\xF1junk" . adts(300, 1) . adts(310, 2) . adts(290, 3);
+is $A->can('frameStart')->(\$abuf, 0), 6, 'ADTS: skips junk and a false sync';
+is $A->can('frameStart')->(\$abuf, 7), 306, 'ADTS: next frame (frames vary in length)';
+
 done_testing;

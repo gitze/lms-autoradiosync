@@ -1,6 +1,6 @@
 package Plugins::AutoRadioSync::HTTP;
 
-# Takes over http/https from core, hands live MP3 radio on plain Squeezebox
+# Takes over http/https from core, hands live MP3/AAC radio on plain Squeezebox
 # players to the relay and leaves everything else to core, unchanged.
 
 use strict;
@@ -17,7 +17,7 @@ sub relays {
 	return 0 if ($client->modelName || '') =~ /bridge/i;    # shortcut: bridges stay with core until #3
 	return 0 if $client->isSynced(1);    # user-made sync groups sync themselves
 	return 0 if $song->duration;         # not live
-	return 0 unless ($song->currentTrack->content_type || '') eq 'mp3';    # shortcut: MP3 framing only, AAC later
+	return 0 unless ($song->currentTrack->content_type || '') =~ /^(?:mp3|aac)$/;    # the frame formats Align knows
 	return 0 unless ($song->streamUrl || '') =~ m{^https?://}i;
 	return !Plugins::AutoRadioSync::Plugin::failed(Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl));
 }

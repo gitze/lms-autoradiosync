@@ -52,11 +52,11 @@ sub sysread {
 	$self->{pos} = $s->{base} if $self->{pos} < $s->{base};    # fell out of the buffer
 
 	if (!defined $self->{start}) {
-		# the first byte a player gets must start an MP3 frame: it is elapsed time 0
+		# the first byte a player gets must start a frame (MP3 or ADTS): it is elapsed time 0
 		my $i = Plugins::AutoRadioSync::Align::frameStart(\$s->{buf}, $self->{pos} - $s->{base});
 		if (!defined $i) {
-			# 64 KB without two frames in a row: not MP3 after all
-			Plugins::AutoRadioSync::Plugin::fail($s, 'no MP3 frames') if $s->{total} - $self->{pos} > 65536;
+			# 64 KB without two frames in a row: not MP3/ADTS after all
+			Plugins::AutoRadioSync::Plugin::fail($s, 'no MP3/AAC frames') if $s->{total} - $self->{pos} > 65536;
 			$! = EINTR;
 			return undef;
 		}
