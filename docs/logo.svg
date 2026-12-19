@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="t">
+  <title id="t">AutoRadioSync logo: one radio station, waves reaching several speakers in step</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f3b5c"/>
+      <stop offset="1" stop-color="#0f1f33"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <!-- station: mast with antenna dot -->
+  <path d="M128 92 L112 176 H144 Z" fill="none" stroke="#f2b134" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M118 146 H138" stroke="#f2b134" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="128" cy="84" r="10" fill="#f2b134"/>
+  <!-- identical waves on both sides = in sync -->
+  <g fill="none" stroke="#7fd1c7" stroke-width="8" stroke-linecap="round">
+    <path d="M100 60 A40 40 0 0 0 100 108"/>
+    <path d="M156 60 A40 40 0 0 1 156 108"/>
+    <path d="M80 42 A64 64 0 0 0 80 126"/>
+    <path d="M176 42 A64 64 0 0 1 176 126"/>
+  </g>
+  <!-- speakers -->
+  <g fill="#e8eef5">
+    <rect x="40" y="186" width="44" height="40" rx="8"/>
+    <rect x="106" y="186" width="44" height="40" rx="8"/>
+    <rect x="172" y="186" width="44" height="40" rx="8"/>
+  </g>
+  <g fill="#1f3b5c">
+    <circle cx="62" cy="206" r="10"/>
+    <circle cx="128" cy="206" r="10"/>
+    <circle cx="194" cy="206" r="10"/>
+  </g>
+</svg>
