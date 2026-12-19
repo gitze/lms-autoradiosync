@@ -64,6 +64,13 @@ The design was checked against the `public/9.0` branch of [LMS-Community/slimser
 - `Slim/Player/Protocols/HTTP.pm`: the HTTP handler the relay builds on
 - `Slim/Control/Request.pm`: command dispatch and notifications
 
+## Releasing
+
+1. Set the new version in `AutoRadioSync/install.xml` and add a section `## <version>` to `CHANGELOG.md`; commit both to `main`.
+2. Tag that commit `v<version>` (e.g. `v0.9.0`) and push the tag.
+
+The workflow `.github/workflows/release.yml` then stops if `install.xml` has another version, zips `AutoRadioSync/` without `t/`, attaches the zip to a GitHub release with the CHANGELOG section as notes, and sets version, url and sha in `repo.xml` on `main`. Lyrion installations that added the raw `repo.xml` as a repository offer the update.
+
 ## Issues and labels
 
 Issues live in GitHub Issues. Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (see `docs/agents/triage-labels.md`).
