@@ -99,4 +99,13 @@ subtest 'song titles reach each player like core does it' => sub {
 	is_deeply \@FakeLyrion::titles, [[$client->id, "StreamTitle='A - B';"]], 'core parses the title for the player';
 };
 
+subtest 'a player that joins later gets the current title right away' => sub {
+	@FakeLyrion::titles = ();
+	my ($first, $s, $song) = relayed();
+	FakeLyrion::feed(FakeLyrion::station_http(), "x" x 1000 . chr(2) . "StreamTitle='A - B';" . "\0" x 12, 'icy-metaint' => 1000);
+	my $late = $c->();
+	$H->new({ url => $song->streamUrl, client => $late, song => $song, transcoder => { command => '-' } });
+	is_deeply $FakeLyrion::titles[-1], [$late->id, "StreamTitle='A - B';"], 'title sent to the new player';
+};
+
 done_testing;

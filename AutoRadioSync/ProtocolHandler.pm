@@ -41,6 +41,9 @@ sub new {
 
 	# replace an earlier stream of the same player
 	$station->{listeners}{ $client->id } = $self;
+
+	# the title already playing; later ones arrive with the station's metadata
+	Slim::Player::Protocols::HTTP->parseMetadata($client, undef, "StreamTitle='$station->{nowPlaying}';") if $station->{nowPlaying};
 	return $self;
 }
 
