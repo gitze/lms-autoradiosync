@@ -16,7 +16,7 @@ Include:
 - player types involved (e.g. Squeezebox Touch, squeezelite 2.0)
 - the station URL
 - what you expected and what happened
-- the relevant part of `server.log` with the log category `plugin.autoradiosync` set to INFO
+- the relevant part of `server.log` with the log category `plugin.autoradiosync` set to INFO (*Settings → Advanced → Logging*; the default is WARN)
 
 ## Pull requests
 

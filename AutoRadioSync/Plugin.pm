@@ -34,7 +34,7 @@ use constant MIN_OUTPUT => 44100 * 4 / 2;    # 0.5 s of 16-bit stereo in the pla
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.autoradiosync',
-	defaultLevel => 'INFO',    # shortcut: INFO while spiking, back to WARN for release
+	defaultLevel => 'WARN',
 	description  => 'PLUGIN_AUTORADIOSYNC',
 });
 
