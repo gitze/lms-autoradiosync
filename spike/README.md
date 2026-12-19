@@ -59,7 +59,39 @@ Findings that shaped the code:
 - Play points come in bursts that are off by 0.4 … 13 s for several seconds while the audio is fine. The loop therefore needs 3 agreeing readings for small steps and 15 for steps over 1 s.
 - `measure.py` reported −1 ms as +23776 ms until its lag range was limited to the recording length.
 
-Not explained yet: one skip of 1.15 s (after 15 agreeing readings) left no trace in the audio, and the last reading of the run was −1447 ms (quality 0.80). Watch for this on real players.
+Not explained at the time: one skip of 1.15 s (after 15 agreeing readings) left no trace in the audio, and the last reading of the run was −1447 ms (quality 0.80). Explained below (#7).
+
+## Offsets of seconds and skips "without effect" (#7, 2026-12-19, plugin at a56fc20)
+
+`scenario.sh <tag> <url> [minutes]` plays both players on one station and then, every 75 s in turn: stalls one squeezelite (SIGSTOP for 0.4, 1.2, 2.5 or 12 s), stop/play, pause/play, on either player. `measure.py` records 10 s every 15 s; `STALLS=0` leaves out the stalls. Both players log slimproto/output (`out/spike1.log`, `out/spike2.log`), the plugin logs at DEBUG. A sampler noted each player's pulse sink input once a second (`pactl list sink-inputs`).
+
+| Run (25 min each) | Corrections | Skips done in full | Readings with quality ≥ 0.9 | Behind live at the end |
+|---|---|---|---|---|
+| SRF 3 MP3, with stalls, a56fc20 | 20 pause, 9 skip, 17 restart | 9 of 9 | 24 of 26 within 30 ms | 74 s (restart loop) |
+| Swiss Classic AAC, no stalls, a56fc20 | 18 pause, 13 skip | 13 of 13 | 61 of 61 within 30 ms | 33 s |
+| SRF 3 MP3, with stalls, reference fix | 17 pause, 20 skip, 2 restart | 20 of 20 | 48 of 48 within 30 ms | 16 s |
+| Swiss Classic AAC, with stalls, both fixes | 17 pause, 19 skip, 1 restart | 17 of 19 | 43 of 45 within 30 ms¹ | 25 s |
+
+¹ The other two: −32.3 ms, and +2190.9 ms at the very end, during a stall the loop had not yet acted on.
+
+**The jumps of seconds are xrun storms in the spike's audio chain, not the plugin.** squeezelite plays through ALSA's pulse plugin with a 40 ms buffer. On an underrun `snd_pcm_recover` makes the pulse plugin open a new stream, which underruns again at once. squeezelite logs nothing (each recover succeeds), but its pulse stream is re-created ten times a second for up to 12 s, and it plays almost nothing meanwhile. Example: spike1 21:02:56–21:03:01, sink input #1339 → #1390, elapsed +0.6 s in 5 s, measured −4703.3 ms. In the AAC run all seven jumps over 1 s without an event of the script (1.1 … 7.0 s either way) followed such a storm on the player that fell behind. Docker Desktop ran four spikes at the time, so pulse got CPU late. Real players have no pulse in between. The 5.5 s jump on AAC was most likely one of these, and so were the baseline's +4.97 and +14.6 s.
+
+The play points follow these stalls exactly (plugin −5013 ms / audio +5013.8 ms, −4703 / −4703.3, −3679 / +3680.0), and one skip removes them.
+
+**`strm a` does what Lyrion assumes.** `Squeezebox2::skipAhead` sends the interval in ms; squeezelite (`slimproto.c`, `output.c` `_output_frames`) drops that many frames from its output buffer and adds them to `frames_played`, so elapsed and audio move together. Of 61 skips in the four runs, 59 logged `skip N of N frames` (up to 375744 frames = 7.8 s), and the audio was within a few ms afterwards; the other two hit the first limit below. Limits: a skip beyond the output buffer content (about 9 s at 48 kHz with the default `-b`) drops the rest silently, and `strm a` cancels a running `strm p` pause.
+
+The 1.15 s skip "without effect" was most likely such a stall on that player plus the skip that removed it, both between two measurements (25 s apart in that run). The final −1447 ms was a stall on the reference that the loop had not yet acted on. The announced bitrate (icy-br) was not the cause: it matches the real rate of both stations (SRF 3 CBR 128, Swiss Classic AAC-LC 48 kHz at 95.99 kbit/s).
+
+Two plugin faults came out of these runs (fixed, tests in `t/align_loop.t`):
+
+- **A stalled reference dragged everyone behind live.** The loop only ever corrected the newer listener: when the reference stalled, the healthy players were paused (6.9 s at once) or restarted back to it. In the MP3 run the group drifted 74 s behind live; the reference then lay outside the 60 s station buffer, a restarted player could only start at the buffer's oldest frame (14 s ahead), and was restarted every 15 s, 11 times. Now a reference more than 1 s behind is skipped forward, or restarted beyond 10 s.
+- **Small steps took two skips.** After a 0.4 s stall the offset jumped to −382 ms; the loop acted once 5 of 8 readings showed it and skipped the mean, 241 ms, the rest 9 s later. Now it skips the median of the window.
+
+Verification (last two rows of the table): every correction over 1 s now acts on the player that fell behind (22 of 22; 18 of them on the reference, which the old code would have followed back), there is no restart loop, and the group stays within 16–25 s of live. A second correction in the same direction within 12 s, the sign of a split step, went from 7 (mean) to 1 (median) in the same scenario.
+
+Also seen: two skips of 9.1 and 9.5 s were done only up to 9.05 s, the output buffer content at 48 kHz (`skip 434592 of 456000 frames`). The loop removed the rest at the next correction. In one case (21:45:35) a full 3.02 s skip brought the offset to 0, and 4 s later a new storm on the same player put it at −4.55 s. Every 10 s recording spanned stall, skip and stall, so the audio never showed the fix: a skip "without effect" as in the first run. Skips do not cause storms: 1 of 25 skips over 0.5 s was followed by one within 10 s, against 8 % of all 10 s windows.
+
+A spike with fewer artefacts would give squeezelite a larger ALSA buffer (`-a`), so that pulse hiccups no longer end in xrun storms; not tried.
 
 ### Station drop-out (#8, test station above)
 

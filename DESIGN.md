@@ -50,7 +50,7 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 - **Start time:** no `startAt` needed. The start position comes from *which byte* a listener gets first, not from *when* it starts; the loop corrects the start-up time.
 - **Play points:** the plugin reads the raw last STAT (`Squeezebox2::playPoint`), which Lyrion keeps for unsynced players too. Single readings can be off by seconds in bursts while the audio is fine, so the loop acts only on three readings in a row that agree within 30 ms, and ignores readings from before the stream started, from paused players and from players whose output buffer is nearly empty.
 - **ICY metadata:** `Slim::Networking::Async::HTTP` always asks for it (`Icy-Metadata: 1`); the relay strips it, otherwise players decode it as audio (+70 … +220 ms errors).
-- **Large offsets** (> 10 s, e.g. after a stall): the player restarts its stream at the others' position.
+- **Large offsets** (> 1 s, e.g. after a stall): the player that fell behind catches up, by `skipAhead` or, beyond 10 s, by restarting its stream at the others' position. That holds for the reference listener too; the others following it back would drift behind live with every stall (#7).
 - **Core stops a stream like a socket** (`Select::removeRead` reads `${*$fh}{...}`), so the stream object is a glob.
 - **Still open:** clock drift between real players (the spike's players share one clock), and how audible `skipAhead`/`pauseForInterval` are on real hardware.
 
