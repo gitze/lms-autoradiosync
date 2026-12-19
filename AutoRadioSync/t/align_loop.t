@@ -117,6 +117,17 @@ subtest 'a real offset under the noise is still found and corrected once' => sub
 	cmp_ok abs($p->{calls}[0][1] - 0.200), '<', 0.005, 'by the average, 200 ms';
 };
 
+subtest 'a bridge is never the reference while a native player listens' => sub {
+	my ($bridge, $echo, $s1, $s2) = pair();    # the bridge joined first
+	$bridge->{modelName} = 'RaopBridge';
+	report($bridge, 5.0);
+	report($echo, 5.0 - $s2->{startSec} + 0.200);    # echo 200 ms ahead of the bridge
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+	is_deeply $echo->{calls}, [], 'the echo is not moved to the bridge';
+	is scalar @{ $bridge->{calls} }, 1, 'the bridge is corrected instead';
+	is $bridge->{calls}[0][0], 'skip', 'it is behind: skip';
+};
+
 # what the admin page shows for the pair's station
 sub shown {
 	require Plugins::AutoRadioSync::Settings;

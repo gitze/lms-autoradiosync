@@ -115,7 +115,9 @@ sub position {
 # oldest listener of $station with a known position, except $client
 sub reference {
 	my ($station, $client) = @_;
-	for my $l (sort { $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
+	# the oldest listener, but a native player before any bridge: a bridge's play point is less exact (docs/adr/0001)
+	my $bridge = sub { ($_[0]->{client}->modelName || '') =~ /bridge/i ? 1 : 0 };
+	for my $l (sort { $bridge->($a) <=> $bridge->($b) || $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
 		next if $client && $l->{client} == $client;
 		my $pos = position($l);
 		return ($l, $pos) if defined $pos;
