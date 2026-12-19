@@ -40,6 +40,14 @@ my $c  = sub { FakeLyrion::Client->new('c' . ++$n, @_) };
 is play($H, $c->()), 'relay', 'live mp3 radio on a squeezelite is relayed';
 is play('Plugins::AutoRadioSync::HTTPS', $c->(), url => 'https://radio.test/live'), 'relay', 'https too';
 
+# a scan resolved the URL to another scheme; Song asks the handler again
+subtest 'the handler for a song whose URL changed scheme, as core decides it' => sub {
+	my $resolved = sub { FakeLyrion::Song->new(url => "$_[0]://radio.test/moved" . ++$n) };
+	is $H->currentTrackHandler(undef, $resolved->('https')), 'Plugins::AutoRadioSync::HTTPS', 'http upgraded to https: our https handler';
+	is 'Plugins::AutoRadioSync::HTTPS'->currentTrackHandler(undef, $resolved->('http')), 'Plugins::AutoRadioSync::HTTPS', 'https downgraded to http: keeps itself, like core\'s HTTPS';
+	is play('Plugins::AutoRadioSync::HTTPS', $c->(), url => 'http://radio.test/downgraded'), 'relay', '... and relays the http stream';
+};
+
 my $synced = $c->(); $synced->{synced} = 1;
 is play($H, $synced), 'direct', 'a player in a sync group: as core';
 

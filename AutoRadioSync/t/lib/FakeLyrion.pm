@@ -29,6 +29,7 @@ package Slim::Player::ProtocolHandlers;
 my %handlers;
 sub registerHandler    { $handlers{ $_[1] } = $_[2] }
 sub handlerForProtocol { $handlers{ $_[1] } }
+sub handlerForURL      { $_[1] =~ /^(\w+):/ && $handlers{$1} }
 sub registeredHandlers { keys %handlers }
 sub loadHandler        { my $c = $handlers{ $_[1] }; eval "use $c ()" if $c && $c =~ /::/; $c }    # as core: tryModuleLoad
 package Slim::Player::Squeezebox2;   sub playPoint { $_[0]->{pp} }
@@ -39,6 +40,8 @@ package Slim::Music::Info;           sub isPlaylist { $_[0] =~ /\.m3u8?\b/ }    
 package Slim::Player::Protocols::HTTP;
 sub canDirectStreamSong { 'direct' }
 sub new                 { 'core stream' }
+# as core: re-evaluates only for its own class (a scan may have upgraded http to https)
+sub currentTrackHandler { my ($class, $self, $track) = @_; $class ne __PACKAGE__ ? $class : Slim::Player::ProtocolHandlers->handlerForURL($track->url) }
 sub parseMetadata       { push @FakeLyrion::titles, [ $_[1]->id, $_[3] ] }
 package Slim::Player::Protocols::HTTPS;
 our @ISA = ('Slim::Player::Protocols::HTTP');
