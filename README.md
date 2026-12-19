@@ -31,10 +31,7 @@ Everything else keeps playing exactly as today, just without sync:
 
 ## Installation
 
-Once released, AutoRadioSync will be installable from Lyrion's plugin settings. Until then, for testing:
-
-1. Download this repository and copy the `AutoRadioSync` folder into the `Plugins` folder inside Lyrion's cache folder. The cache folder is shown under *Settings → Information*. With the Docker image it is `/config/cache/Plugins/`.
-2. Restart Lyrion.
+Not installable yet: the repository does not contain working plugin code. Once released, AutoRadioSync will be installable from Lyrion's plugin settings.
 
 ## Settings
 

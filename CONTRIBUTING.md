@@ -21,7 +21,7 @@ Include:
 ## Pull requests
 
 - Branch from `main`; keep the change as small as the problem allows.
-- **Tests:** `perl AutoRadioSync/t/plugin.t` must pass. New logic comes with a test.
+- **Tests:** `prove AutoRadioSync/t` must pass. New logic comes with a test.
 - **Tested on a real server:** say in the pull request which Lyrion version and players you tried it with. Sync behaviour cannot be fully checked by unit tests.
 - **Style:** follow the surrounding code and Lyrion's own conventions: tabs for indentation, `use strict`, log through `Slim::Utils::Log` instead of `print`.
 - **No new dependencies** beyond what Lyrion ships, so the plugin installs everywhere without extra steps.

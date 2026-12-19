@@ -4,16 +4,16 @@ For people who want to work on AutoRadioSync themselves. What the plugin does fo
 
 ## Current state
 
-The code in `AutoRadioSync/` is the first, untested idea (v1, Lyrion sync groups). It will be replaced by the station relay described in DESIGN.md. The first step is a spike that checks whether the start time of an ungrouped player can be controlled and how accurate two players stay over hours.
+There is no plugin code yet, only the plugin metadata. The first idea (v1, Lyrion sync groups) was dropped and removed; it is still in the git history (commit `2001c5d`). Next is a spike for the station relay described in DESIGN.md: can the start time of an ungrouped player be controlled, and how accurate do two players stay over hours.
 
 ## Repository layout
 
 ```
 AutoRadioSync/          the plugin, copied as-is into Lyrion's Plugins folder
   install.xml           plugin metadata (id, version, min. Lyrion version)
-  Plugin.pm             entry point: Plugins::AutoRadioSync::Plugin
   strings.txt           UI strings (EN, DE), tab-indented
-  t/plugin.t            tests with fake Lyrion classes
+  Plugin.pm             entry point: Plugins::AutoRadioSync::Plugin (to come)
+  t/                    tests with fake Lyrion classes (to come)
 docs/                   logo, agent configuration
 DESIGN.md               architecture and decisions
 ```
@@ -49,10 +49,10 @@ The plugin logs to the category `plugin.autoradiosync` (default level WARN). Rai
 ## Tests
 
 ```bash
-perl AutoRadioSync/t/plugin.t
+prove AutoRadioSync/t
 ```
 
-The tests fake the few Lyrion classes the plugin touches, so they run without a server. New logic needs a test there; behaviour on real players is checked against the Docker setup.
+Tests fake the few Lyrion classes the plugin touches, so they run without a server; the removed v1 tests (commit `2001c5d`, `AutoRadioSync/t/plugin.t`) show the approach. New logic needs a test; behaviour on real players is checked against the Docker setup.
 
 ## Lyrion source
 
