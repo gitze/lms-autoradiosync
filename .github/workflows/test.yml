@@ -1,0 +1,14 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # HTTP::Request and HTTP::Headers are not Perl core; Lyrion ships them.
+      - run: sudo apt-get update && sudo apt-get install -y libhttp-message-perl
+      - run: prove AutoRadioSync/t
