@@ -11,7 +11,7 @@
 				<td>[% IF s.players.size %][% FOREACH p = s.players %]
 					<div>[% p.name | html %]:
 					[% IF p.ref %][% "PLUGIN_AUTORADIOSYNC_REFERENCE" | string %][% ELSIF p.offset.defined %][% IF p.offset > 0 %]+[% END %][% p.offset %] ms[% ELSE %][% "PLUGIN_AUTORADIOSYNC_MEASURING" | string %][% END %]
-					([% p.corrections %] [% "PLUGIN_AUTORADIOSYNC_CORRECTIONS" | string %])</div>
+					([% "PLUGIN_AUTORADIOSYNC_CORRECTIONS" | string %]: [% p.corrections %])</div>
 				[% END %][% ELSE %][% "PLUGIN_AUTORADIOSYNC_CLOSING" | string %][% END %]</td>
 			</tr>
 			[% END %]

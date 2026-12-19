@@ -3,9 +3,10 @@
 	<id>7c3a1f9e-5b2d-4e8a-9f61-2d4b8c0e7a13</id>
 	<name>PLUGIN_AUTORADIOSYNC</name>
 	<module>Plugins::AutoRadioSync::Plugin</module>
-	<version>0.1.0</version>
+	<version>0.9.0</version>
 	<description>PLUGIN_AUTORADIOSYNC_DESC</description>
-	<creator>itze</creator>
+	<creator>gitze</creator>
+	<homepageURL>https://github.com/gitze/lms-autoradiosync</homepageURL>
 	<defaultState>enabled</defaultState>
 	<type>2</type>
 	<optionsURL>plugins/AutoRadioSync/settings.html</optionsURL>

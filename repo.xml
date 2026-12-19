@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extensions>
+	<details>
+		<title lang="EN">AutoRadioSync</title>
+	</details>
+	<plugins>
+		<plugin name="AutoRadioSync" version="0.0.0" minTarget="9.0" maxTarget="*">
+			<title lang="EN">Auto Radio Sync</title>
+			<title lang="DE">Auto-Radio-Sync</title>
+			<desc lang="EN">Players playing the same radio station play in sync automatically. Pause, stop, volume and station changes stay per player.</desc>
+			<desc lang="DE">Player, die denselben Radiosender spielen, laufen automatisch synchron. Pause, Stopp, Lautstärke und Senderwechsel bleiben pro Player.</desc>
+			<category>radio</category>
+			<creator>gitze</creator>
+			<link>https://github.com/gitze/lms-autoradiosync</link>
+			<!-- version, url and sha are set by .github/workflows/release.yml on each release tag -->
+			<url></url>
+			<sha></sha>
+		</plugin>
+	</plugins>
+</extensions>
