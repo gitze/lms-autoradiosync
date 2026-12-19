@@ -90,6 +90,16 @@ subtest 'a station the relay cannot fetch plays directly' => sub {
 	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets the station from core';
 };
 
+subtest 'a station the relay gave up is closed once' => sub {
+	local $FakeLyrion::infolog = 1;
+	my (undef, $s) = relayed();
+	my $station = $s->{station};
+	FakeLyrion::station_http()->{args}{onError}->(FakeLyrion::station_http(), 'connect timed out');
+	$s->close;    # core ends the player's stream
+	FakeLyrion::fire($station);    # 30 s later
+	is scalar(grep { $_ eq "close station $station->{url}" } @FakeLyrion::info), 1, 'closed and logged once';
+};
+
 subtest 'a relayed song is live, so core retries it when it drops (core sets this only from headers it reads itself)' => sub {
 	my (undef, undef, $song) = relayed();
 	ok $song->isLive, 'live';

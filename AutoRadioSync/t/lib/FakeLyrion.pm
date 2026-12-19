@@ -18,11 +18,11 @@ BEGIN {
 }
 
 no warnings 'once';
-*main::INFOLOG  = sub () { 0 };
+*main::INFOLOG  = sub () { $FakeLyrion::infolog };    # a test turns it on to read @FakeLyrion::info
 *main::DEBUGLOG = sub () { 0 };
 *main::WEBUI    = sub () { 0 };
 
-our (@http, %prefs, @titles);
+our (@http, %prefs, @titles, $infolog, @info);
 
 package Slim::Plugin::Base;          sub initPlugin {}
 package Slim::Player::ProtocolHandlers;
@@ -58,7 +58,8 @@ sub currentTrackHandler { $_[0]{handler} // 'Slim::Player::Protocols::HTTP' }
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }
 sub logger         { bless {}, __PACKAGE__ }
-sub AUTOLOAD       { }    # info, warn, error, debug, is_debug ...
+sub info           { push @FakeLyrion::info, $_[1] }
+sub AUTOLOAD       { }    # warn, error, debug, is_debug ...
 sub import {
 	no strict 'refs';
 	*{ caller() . '::logger' } = \&logger;
@@ -91,6 +92,8 @@ package Slim::Utils::Timers;
 our %timers;
 sub setTimer   { my ($obj, $when, $cb) = @_; $timers{"$cb"} = [$obj, $when, $cb] }
 sub killTimers { my ($obj, $cb) = @_; delete $timers{"$cb"} }
+# time passes: run the timers set on $obj
+sub FakeLyrion::fire { my $obj = shift; for (grep { ($_->[0] || 0) == $obj } values %timers) { delete $timers{"$_->[2]"}; $_->[2]->($obj) } }
 
 package Slim::Networking::Async::HTTP;
 sub new          { my $s = bless {}, shift; push @FakeLyrion::http, $s; $s }
