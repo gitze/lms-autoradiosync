@@ -61,10 +61,10 @@ sub currentTrackHandler { Slim::Player::ProtocolHandlers->handlerForURL($_[2]->u
 sub wrap {
 	my $h = shift;
 	my $core = 'Slim::Player::Protocols::' . (eval { $h->isa('Slim::Player::Protocols::HTTPS') } ? 'HTTPS' : 'HTTP');
-	return if ref $h || !eval { $h->isa($core) } || $h =~ /^(?:Slim::Player::Protocols|Plugins::AutoRadioSync)::/;
+	return if ref $h || !eval { $h->isa($core) } || $h =~ /^(?:Slim::Player::Protocols|Plugins::AutoRadioSync)::|::AutoRadioSync$/;
 	return if grep { ($h->can($_) || 0) != ($core->can($_) || 0) } qw(sysread _sysread readMetaData parseMetadata parseHeaders requestString close);
 
-	my $w = __PACKAGE__ . "::$h";
+	my $w = "${h}::AutoRadioSync";    # in the plugin's namespace: others name the plugin by it (Material's track source)
 	(my $file = "$w.pm") =~ s{::}{/}g;
 	$INC{$file} = __FILE__;    # core loads handlers with `use` (tryModuleLoad): this one exists already
 	no strict 'refs';
