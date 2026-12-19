@@ -19,6 +19,9 @@ for my $class (qw(Plugins::AutoRadioSync::HTTP Plugins::AutoRadioSync::HTTPS)) {
 	ok eval { require $file; 1 }, "$class loads from its own file" or diag $@;
 }
 
+Plugins::AutoRadioSync::Plugin->initPlugin;
+is_deeply [sort Slim::Player::ProtocolHandlers->registeredHandlers], [qw(http https)], 'the plugin takes over http and https, no scheme of its own';
+
 my $RELAY = 'Plugins::AutoRadioSync::ProtocolHandler';
 my $n = 0;
 
@@ -36,6 +39,14 @@ my $c  = sub { FakeLyrion::Client->new('c' . ++$n, @_) };
 
 is play($H, $c->()), 'relay', 'live mp3 radio on a squeezelite is relayed';
 is play('Plugins::AutoRadioSync::HTTPS', $c->(), url => 'https://radio.test/live'), 'relay', 'https too';
+
+# a scan resolved the URL to another scheme; Song asks the handler again
+subtest 'the handler for a song whose URL changed scheme, as core decides it' => sub {
+	my $resolved = sub { FakeLyrion::Song->new(url => "$_[0]://radio.test/moved" . ++$n) };
+	is $H->currentTrackHandler(undef, $resolved->('https')), 'Plugins::AutoRadioSync::HTTPS', 'http upgraded to https: our https handler';
+	is 'Plugins::AutoRadioSync::HTTPS'->currentTrackHandler(undef, $resolved->('http')), 'Plugins::AutoRadioSync::HTTPS', 'https downgraded to http: keeps itself, like core\'s HTTPS';
+	is play('Plugins::AutoRadioSync::HTTPS', $c->(), url => 'http://radio.test/downgraded'), 'relay', '... and relays the http stream';
+};
 
 my $synced = $c->(); $synced->{synced} = 1;
 is play($H, $synced), 'direct', 'a player in a sync group: as core';
@@ -85,6 +96,16 @@ subtest 'a station the relay cannot fetch plays directly' => sub {
 	FakeLyrion::station_http()->{args}{onError}->(FakeLyrion::station_http(), 'connect timed out');
 	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
 	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets the station from core';
+};
+
+subtest 'a station the relay gave up is closed once' => sub {
+	local $FakeLyrion::infolog = 1;
+	my (undef, $s) = relayed();
+	my $station = $s->{station};
+	FakeLyrion::station_http()->{args}{onError}->(FakeLyrion::station_http(), 'connect timed out');
+	$s->close;    # core ends the player's stream
+	FakeLyrion::fire($station);    # 30 s later
+	is scalar(grep { $_ eq "close station $station->{url}" } @FakeLyrion::info), 1, 'closed and logged once';
 };
 
 subtest 'a relayed song is live, so core retries it when it drops (core sets this only from headers it reads itself)' => sub {

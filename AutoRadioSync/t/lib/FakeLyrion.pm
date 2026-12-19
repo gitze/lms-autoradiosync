@@ -18,17 +18,18 @@ BEGIN {
 }
 
 no warnings 'once';
-*main::INFOLOG  = sub () { 0 };
+*main::INFOLOG  = sub () { $FakeLyrion::infolog };    # a test turns it on to read @FakeLyrion::info
 *main::DEBUGLOG = sub () { 0 };
 *main::WEBUI    = sub () { 0 };
 
-our (@http, %prefs, @titles);
+our (@http, %prefs, @titles, $infolog, @info);
 
 package Slim::Plugin::Base;          sub initPlugin {}
 package Slim::Player::ProtocolHandlers;
 my %handlers;
 sub registerHandler    { $handlers{ $_[1] } = $_[2] }
 sub handlerForProtocol { $handlers{ $_[1] } }
+sub handlerForURL      { $_[1] =~ /^(\w+):/ && $handlers{$1} }
 sub registeredHandlers { keys %handlers }
 sub loadHandler        { my $c = $handlers{ $_[1] }; eval "use $c ()" if $c && $c =~ /::/; $c }    # as core: tryModuleLoad
 package Slim::Player::Squeezebox2;   sub playPoint { $_[0]->{pp} }
@@ -39,6 +40,8 @@ package Slim::Music::Info;           sub isPlaylist { $_[0] =~ /\.m3u8?\b/ }    
 package Slim::Player::Protocols::HTTP;
 sub canDirectStreamSong { 'direct' }
 sub new                 { 'core stream' }
+# as core: re-evaluates only for its own class (a scan may have upgraded http to https)
+sub currentTrackHandler { my ($class, $self, $track) = @_; $class ne __PACKAGE__ ? $class : Slim::Player::ProtocolHandlers->handlerForURL($track->url) }
 sub parseMetadata       { push @FakeLyrion::titles, [ $_[1]->id, $_[3] ] }
 package Slim::Player::Protocols::HTTPS;
 our @ISA = ('Slim::Player::Protocols::HTTP');
@@ -58,7 +61,8 @@ sub currentTrackHandler { $_[0]{handler} // 'Slim::Player::Protocols::HTTP' }
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }
 sub logger         { bless {}, __PACKAGE__ }
-sub AUTOLOAD       { }    # info, warn, error, debug, is_debug ...
+sub info           { push @FakeLyrion::info, $_[1] }
+sub AUTOLOAD       { }    # warn, error, debug, is_debug ...
 sub import {
 	no strict 'refs';
 	*{ caller() . '::logger' } = \&logger;
@@ -91,6 +95,8 @@ package Slim::Utils::Timers;
 our %timers;
 sub setTimer   { my ($obj, $when, $cb) = @_; $timers{"$cb"} = [$obj, $when, $cb] }
 sub killTimers { my ($obj, $cb) = @_; delete $timers{"$cb"} }
+# time passes: run the timers set on $obj
+sub FakeLyrion::fire { my $obj = shift; for (grep { ($_->[0] || 0) == $obj } values %timers) { delete $timers{"$_->[2]"}; $_->[2]->($obj) } }
 
 package Slim::Networking::Async::HTTP;
 sub new          { my $s = bless {}, shift; push @FakeLyrion::http, $s; $s }
@@ -129,6 +135,12 @@ sub notify {
 		my ($cb, $f) = @$_;
 		$cb->($req) if grep({ $_ eq $cmd } @{ $f->[0] }) && grep({ $_ eq $sub } @{ $f->[1] || [$sub] });
 	}
+}
+
+# a player opens a live station the way Song::open does: through the plugin's handler for its scheme
+sub tune {
+	my ($url, $client) = @_;
+	return Plugins::AutoRadioSync::HTTP->new({ url => $url, client => $client, song => FakeLyrion::Song->new(url => $url) });
 }
 
 # the station's HTTP connection opened by the plugin (latest)

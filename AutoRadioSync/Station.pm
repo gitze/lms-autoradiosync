@@ -164,6 +164,7 @@ sub close { $_[0]->_close }
 
 sub _close {
 	my $self = shift;
+	return if $self->{closed};    # Plugin::fail closed it; its last listener's release set the timer again
 	main::INFOLOG && $log->info("close station $self->{url}");
 	$self->{closed} = 1;
 	Slim::Utils::Timers::killTimers($self, \&_close);
