@@ -14,6 +14,14 @@ docker compose exec players measure.py 20 10 10   # 20 s recordings, 10 times, 1
 
 Positive offset: `spike2` plays later than `spike1`. Web UI: http://localhost:9000. Stop with `docker compose down`.
 
+Several spikes side by side (e.g. one per git worktree): give each its own project name and ports, and use the same `LMS_PORT` for `lms.sh`:
+
+```sh
+export COMPOSE_PROJECT_NAME=spike7 LMS_PORT=9007 CLI_PORT=9107
+docker compose up -d --build
+./lms.sh 02:00:00:00:00:01 status
+```
+
 ## Limits
 
 - Both players share the host clock, so this measures start alignment and stalls, **not clock drift**. Drift needs real players with their own clocks.
