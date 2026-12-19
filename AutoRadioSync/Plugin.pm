@@ -14,6 +14,8 @@ use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 use Slim::Utils::Timers;
 
+use Scalar::Util ();
+
 use Plugins::AutoRadioSync::Align;
 use Plugins::AutoRadioSync::HTTP;
 use Plugins::AutoRadioSync::HTTPS;
@@ -183,7 +185,7 @@ sub _tick {
 		$_->{client}->requestStatus for @listeners;    # fresh play points for the next tick
 
 		my ($ref, $refPos) = reference($station) or next;
-		$station->{ref} = $ref;    # shown on the admin page
+		Scalar::Util::weaken($station->{ref} = $ref);    # shown on the admin page; not a reason to keep a stream (#28)
 		for my $l (@listeners) {
 			next if $l == $ref || ($l->{settle} || 0) > $now;
 			my $client = $l->{client};

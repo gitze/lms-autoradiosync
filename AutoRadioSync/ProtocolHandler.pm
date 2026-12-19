@@ -5,6 +5,7 @@ package Plugins::AutoRadioSync::ProtocolHandler;
 use strict;
 
 use Errno qw(EINTR);
+use Scalar::Util qw(weaken);
 use Symbol ();
 
 # core treats the stream handler like a socket (Select reads ${*$fh}{...}), so the object is a glob;
@@ -43,7 +44,7 @@ sub new {
 	# replace an earlier stream of the same player, but keep it: if this one closes first, core still plays that one
 	# (C-3PO opens and closes a second stream on every newsong, #27)
 	push @{ $station->{streams}{ $client->id } }, $self;
-	$station->{listeners}{ $client->id } = $self;
+	_listen($station, $client->id, $self);
 
 	# core retries a live stream that drops; it learns "live" only from headers it reads itself
 	$args->{song}->isLive(1) if $args->{song};
@@ -93,12 +94,19 @@ sub close {
 	my $s    = $self->{station};
 	my $id   = $self->{client}->id;
 	my $open = $s->{streams}{$id} || [];
-	@$open = grep { $_ != $self } @$open;
+	@$open = grep { $_ && $_ != $self } @$open;
+	weaken($_) for @$open;
 	return unless ($s->{listeners}{$id} || 0) == $self;
-	return $s->{listeners}{$id} = $open->[-1] if @$open;
+	return _listen($s, $id, $open->[-1]) if @$open;
 	delete $s->{streams}{$id};
 	$s->release($id);
 }
+
+# the station holds streams weakly: core can drop one without close (Song::open when the transcoder command fails, #28);
+# then it closes itself, as core's SongStreamController does
+sub _listen { my ($s, $id, $stream) = @_; weaken($s->{listeners}{$id} = $stream); weaken($_) for @{ $s->{streams}{$id} } }
+
+sub DESTROY { local $@; eval { $_[0]->close } }
 
 sub opened        { 0 }
 sub contentType   { 'mp3' }

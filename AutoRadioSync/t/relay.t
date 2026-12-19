@@ -187,6 +187,45 @@ subtest 'a second stream opened and closed beside a playing one leaves the playe
 	is_deeply $FakeLyrion::titles[-1], ['pr', "StreamTitle='A - B';"], '... and the titles';
 };
 
+# #28: the player stays on the station while any of its streams is open, and the newest open one is what it plays
+subtest 'three overlapping streams of one player, closed in any order' => sub {
+	for my $order ([0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]) {
+		my $url = "http://radio.test/three/@$order";
+		my $p   = FakeLyrion::Client->new('three');
+		my @s   = map { FakeLyrion::tune($url, $p) } 1 .. 3;
+		my $station = $s[0]{station};
+		my %open = map { $_ => $s[$_] } 0 .. 2;
+		for my $i (@$order) {
+			$s[$i]->close;
+			delete $open{$i};
+			FakeLyrion::fire($station);    # 30 s later
+			if (%open) {
+				my ($newest) = sort { $b <=> $a } keys %open;
+				ok !$station->{closed}, "@$order: after closing $i the station stays open";
+				ok $station->{listeners}{three} == $s[$newest], "... and the player plays stream $newest";
+			} else {
+				ok $station->{closed}, "@$order: after the last one the station closes";
+			}
+		}
+	}
+};
+
+# #28: core can drop a stream without close (Song::open when the transcoder command fails)
+subtest 'a stream core drops without close does not keep the player on the station' => sub {
+	for my $dropped (0, 1, 2) {
+		my $url = "http://radio.test/dropped/$dropped";
+		my $p   = FakeLyrion::Client->new('drop');
+		my @s   = map { FakeLyrion::tune($url, $p) } 1 .. 3;
+		my $station = $s[0]{station};
+		undef $s[$dropped];
+		my @open = grep { $s[$_] } 0 .. 2;
+		ok $station->{listeners}{drop} == $s[$open[-1]], "dropped $dropped: the player plays stream $open[-1]";
+		$s[$_]->close for reverse @open;
+		FakeLyrion::fire($station);
+		ok $station->{closed}, "... and once the others close, the station closes";
+	}
+};
+
 subtest 'core can stop a stream' => sub {
 	my $s = FakeLyrion::tune('http://radio.test/stop', FakeLyrion::Client->new('st'));
 	# Slim::Networking::IO::Select::_remove reads the watcher slot of the handle's glob

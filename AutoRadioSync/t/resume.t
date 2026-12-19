@@ -13,13 +13,14 @@ require Plugins::AutoRadioSync::Plugin;
 Plugins::AutoRadioSync::Plugin->initPlugin;
 
 my $n  = 0;
+my @held;    # core holds the streams it plays
 
 # $k players listening to a fresh station
 sub listeners {
 	my $k   = shift;
 	my $url = 'http://radio.test/resume' . ++$n;
 	my @c   = map { FakeLyrion::Client->new("p$_-$n") } 1 .. $k;
-	FakeLyrion::tune($url, $_) for @c;
+	push @held, FakeLyrion::tune($url, $_) for @c;
 	return @c;
 }
 

@@ -12,6 +12,7 @@ unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/
 require Plugins::AutoRadioSync::Plugin;
 
 my $n  = 0;
+my @held;    # core holds the streams it plays
 
 # two players on a fresh station, both started on the first frame
 sub pair {
@@ -22,6 +23,7 @@ sub pair {
 	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 400), 'icy-br' => 128);
 	$s1->{since} -= 10;    # ref is the older listener
 	FakeLyrion::drain($_) for $s1, $s2;
+	push @held, $s1, $s2;
 	return ($ref, $p, $s1, $s2);
 }
 
