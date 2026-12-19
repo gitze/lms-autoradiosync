@@ -1,0 +1,7 @@
+PLUGIN_AUTORADIOSYNC
+	DE	Auto-Radio-Sync
+	EN	Auto Radio Sync
+
+PLUGIN_AUTORADIOSYNC_DESC
+	DE	Synchronisiert Player automatisch, die denselben Radiosender spielen. Pause, Stopp, Ausschalten oder Senderwechsel nehmen nur diesen Player aus der Gruppe.
+	EN	Automatically syncs players playing the same radio station. Pause, stop, power off or changing the station removes only that player from the group.
