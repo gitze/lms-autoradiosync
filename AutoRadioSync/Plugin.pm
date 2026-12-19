@@ -127,11 +127,13 @@ sub position {
 }
 
 # oldest listener of $station with a known position, except $client
+# a bridge's play point is less exact than a native player's (docs/adr/0001)
+sub bridge { ($_[0]->{client}->modelName || '') =~ /bridge/i ? 1 : 0 }
+
 sub reference {
 	my ($station, $client) = @_;
-	# the oldest listener, but a native player before any bridge: a bridge's play point is less exact (docs/adr/0001)
-	my $bridge = sub { ($_[0]->{client}->modelName || '') =~ /bridge/i ? 1 : 0 };
-	for my $l (sort { $bridge->($a) <=> $bridge->($b) || $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
+	# the oldest listener, but a native player before any bridge
+	for my $l (sort { bridge($a) <=> bridge($b) || $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
 		next if $client && $l->{client} == $client;
 		my $pos = position($l);
 		return ($l, $pos) if defined $pos;
@@ -216,7 +218,7 @@ sub _tick {
 			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift
 			# behind live with every stall until the reference falls out of the station buffer (seen in the spike, #7)
 			my ($who, $other) = ($l, $ref);
-			if ($delta > LARGE && $prefs->client($ref->{client})->get('maintainSync')) {
+			if ($delta > LARGE && bridge($l) <= bridge($ref) && $prefs->client($ref->{client})->get('maintainSync')) {    # a bridge never moves a native player
 				($who, $other, $delta) = ($ref, $l, -$delta);
 				$client = $ref->{client};
 			}

@@ -148,6 +148,16 @@ subtest 'a bridge is never the reference while a native player listens' => sub {
 	is $bridge->{calls}[0][0], 'skip', 'it is behind: skip';
 };
 
+subtest 'a bridge far ahead does not move a native reference' => sub {
+	my ($bridge, $native, $s1, $s2) = pair();
+	$bridge->{modelName} = 'RaopBridge';
+	report($native, 20.0 - $s2->{startSec});
+	report($bridge, 20.0 + 5);    # 5 s ahead: its play point is the less exact one
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $native->{calls}, [], 'the native reference plays on';
+	is $bridge->{calls}[0][0], 'pause', 'the bridge waits for it';
+};
+
 # what the admin page shows for the pair's station
 sub shown {
 	require Plugins::AutoRadioSync::Settings;
