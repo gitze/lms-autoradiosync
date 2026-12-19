@@ -17,17 +17,21 @@ use Plugins::AutoRadioSync::Station;
 
 sub remoteUrl { my $u = $_[-1]; $u =~ s{^arsync://}{http://}; $u }
 
-# load balancers redirect each player to another server: the station is the URL before the redirect
+# load balancers redirect each player to another server: the station is the URL before the redirect;
+# a plugin's own URL (sverigesradio://live/132) is the station, whatever it resolves to for this player
 sub stationUrl {
 	my ($song, $url) = @_;
 	my $track = $song && $song->currentTrack;
+	my $own = $track && $track->url;
+	return $own if $own && $own !~ m{^(?:https?|arsync)://}i;
 	return ($track && $track->can('redir') && $track->redir) || remoteUrl($url);
 }
 
 sub new {
 	my ($class, $args) = @_;
 	my $client  = $args->{client};
-	my $station = Plugins::AutoRadioSync::Station->get(stationUrl($args->{song}, $args->{url}));
+	my $url     = stationUrl($args->{song}, $args->{url});
+	my $station = Plugins::AutoRadioSync::Station->get($url, $url =~ m{^https?://}i ? $url : $args->{song}->streamUrl);
 
 	my $self = bless Symbol::gensym(), $class;
 	%$self = (
@@ -46,7 +50,8 @@ sub new {
 	$args->{song}->isLive(1) if $args->{song};
 
 	# the title already playing; later ones arrive with the station's metadata
-	Slim::Player::Protocols::HTTP->parseMetadata($client, undef, "StreamTitle='$station->{nowPlaying}';") if $station->{nowPlaying};
+	# core's parsers can die (RadioArtwork on a plugin's URL): the title is not worth the stream
+	eval { Slim::Player::Protocols::HTTP->parseMetadata($client, undef, "StreamTitle='$station->{nowPlaying}';") } if $station->{nowPlaying};
 	return $self;
 }
 

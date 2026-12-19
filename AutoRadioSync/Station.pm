@@ -23,24 +23,25 @@ sub all { values %stations }
 
 sub find { $stations{$_[1]} }
 
+# $src: where to fetch it, if not from $url (a plugin's station)
 sub get {
-	my ($class, $url) = @_;
-	my $self = $stations{$url} ||= $class->_open($url);
+	my ($class, $url, $src) = @_;
+	my $self = $stations{$url} ||= $class->_open($url, $src // $url);
 	Slim::Utils::Timers::killTimers($self, \&_close);
 	return $self;
 }
 
 sub _open {
-	my ($class, $url) = @_;
+	my ($class, $url, $src) = @_;
 
 	# total = bytes received so far, base = absolute index of buf's first byte
 	my $self = bless { opened => Time::HiRes::time(), url => $url, buf => '', base => 0, total => 0, bps => 16000, listeners => {}, scan => 0, fb => [], ft => [], t => 0 }, $class;
 	my $http = $self->{http} = Slim::Networking::Async::HTTP->new;
 
-	main::INFOLOG && $log->info("open station $url");
+	main::INFOLOG && $log->info("open station $url" . ($src ne $url ? " from $src" : ''));
 
 	$http->send_request({
-		request  => HTTP::Request->new(GET => $url),
+		request  => HTTP::Request->new(GET => $src),
 		onStream => sub {
 			my ($http, $dataref) = @_;
 			return 0 unless defined $$dataref;
@@ -52,12 +53,16 @@ sub _open {
 				$self->{icy} = Plugins::AutoRadioSync::Icy->new($h->header('icy-metaint') || 0);
 			}
 			my ($audio, @titles) = $self->{icy}->strip($$dataref);
+			$self->_append($audio);
 			if (@titles) {
 				$self->{nowPlaying} = $titles[-1];
-				# core shows it once the player gets there (it delays by the player's buffer)
-				Slim::Player::Protocols::HTTP->parseMetadata($_->{client}, undef, "StreamTitle='$titles[-1]';") for values %{ $self->{listeners} };
+				# core shows it once the player gets there (it delays by the player's buffer);
+				# its parsers can die (RadioArtwork on a plugin's URL), which must not cost the others their title
+				for (values %{ $self->{listeners} }) {
+					eval { Slim::Player::Protocols::HTTP->parseMetadata($_->{client}, undef, "StreamTitle='$titles[-1]';"); 1 }
+						or $log->warn("title for " . $_->{client}->name . ": $@");
+				}
 			}
-			$self->_append($audio);
 			return 1;
 		},
 		onError => sub { $self->_dropped($_[1]) },
