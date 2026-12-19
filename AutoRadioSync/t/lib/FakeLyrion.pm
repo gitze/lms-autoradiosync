@@ -131,6 +131,12 @@ sub notify {
 	}
 }
 
+# a player opens a live station the way Song::open does: through the plugin's handler for its scheme
+sub tune {
+	my ($url, $client) = @_;
+	return Plugins::AutoRadioSync::HTTP->new({ url => $url, client => $client, song => FakeLyrion::Song->new(url => $url) });
+}
+
 # the station's HTTP connection opened by the plugin (latest)
 sub station_http { $http[-1] }
 

@@ -12,15 +12,14 @@ unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/
 require Plugins::AutoRadioSync::Plugin;
 Plugins::AutoRadioSync::Plugin->initPlugin;
 
-my $PH = 'Plugins::AutoRadioSync::ProtocolHandler';
 my $n  = 0;
 
 # $k players listening to a fresh station
 sub listeners {
 	my $k   = shift;
-	my $url = 'arsync://radio.test/resume' . ++$n;
+	my $url = 'http://radio.test/resume' . ++$n;
 	my @c   = map { FakeLyrion::Client->new("p$_-$n") } 1 .. $k;
-	$PH->new({ url => $url, client => $_ }) for @c;
+	FakeLyrion::tune($url, $_) for @c;
 	return @c;
 }
 

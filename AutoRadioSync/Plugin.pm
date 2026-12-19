@@ -47,7 +47,6 @@ sub initPlugin {
 	my $class = shift;
 	$class->SUPER::initPlugin(@_);
 
-	Slim::Player::ProtocolHandlers->registerHandler(arsync => 'Plugins::AutoRadioSync::ProtocolHandler');    # explicit, for tests
 	for (qw(http https)) {
 		$core{$_} = Slim::Player::ProtocolHandlers->handlerForProtocol($_);
 		Slim::Player::ProtocolHandlers->registerHandler($_ => 'Plugins::AutoRadioSync::' . uc);

@@ -11,15 +11,14 @@ my $root = "$FindBin::Bin/..";
 unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
 require Plugins::AutoRadioSync::Plugin;
 
-my $PH = 'Plugins::AutoRadioSync::ProtocolHandler';
 my $n  = 0;
 
 # two players on a fresh station, both started on the first frame
 sub pair {
-	my $url = 'arsync://radio.test/loop' . ++$n;
+	my $url = 'http://radio.test/loop' . ++$n;
 	my ($ref, $p) = map { FakeLyrion::Client->new("$_$n") } qw(ref p);
-	my $s1 = $PH->new({ url => $url, client => $ref });
-	my $s2 = $PH->new({ url => $url, client => $p });
+	my $s1 = FakeLyrion::tune($url, $ref);
+	my $s2 = FakeLyrion::tune($url, $p);
 	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 400), 'icy-br' => 128);
 	$s1->{since} -= 10;    # ref is the older listener
 	FakeLyrion::drain($_) for $s1, $s2;

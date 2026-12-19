@@ -1,7 +1,6 @@
 package Plugins::AutoRadioSync::ProtocolHandler;
 
 # Serves a station to one player from the shared ring buffer.
-# shortcut: only arsync:// URLs (arsync://host/path = http://host/path); transparent relaying of every radio URL comes after the spike
 
 use strict;
 
@@ -15,16 +14,14 @@ use overload '%{}' => sub { \%{ *{ $_[0] } } }, fallback => 1;
 use Plugins::AutoRadioSync::Align;
 use Plugins::AutoRadioSync::Station;
 
-sub remoteUrl { my $u = $_[-1]; $u =~ s{^arsync://}{http://}; $u }
-
 # load balancers redirect each player to another server: the station is the URL before the redirect;
 # a plugin's own URL (sverigesradio://live/132) is the station, whatever it resolves to for this player
 sub stationUrl {
 	my ($song, $url) = @_;
 	my $track = $song && $song->currentTrack;
 	my $own = $track && $track->url;
-	return $own if $own && $own !~ m{^(?:https?|arsync)://}i;
-	return ($track && $track->can('redir') && $track->redir) || remoteUrl($url);
+	return $own if $own && $own !~ m{^https?://}i;
+	return ($track && $track->can('redir') && $track->redir) || $url;
 }
 
 sub new {
@@ -98,19 +95,5 @@ sub close {
 sub opened        { 0 }
 sub contentType   { 'mp3' }
 sub bitrate       { $_[0]->{station}{bps} * 8 }
-sub isRemote      { 1 }
-sub isAudioURL    { 1 }
-sub canSeek       { 0 }
-sub canDirectStream { 0 }
-sub getFormatForURL { 'mp3' }
-
-sub getMetadataFor {
-	my ($class, $client, $url) = @_;
-	my $s = Plugins::AutoRadioSync::Station->find(remoteUrl($url));
-	return {
-		title  => ($s && ($s->{nowPlaying} || $s->{title})) || remoteUrl($url),
-		artist => $s && $s->{nowPlaying} ? $s->{title} : undef,
-	};
-}
 
 1;

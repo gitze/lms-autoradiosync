@@ -143,7 +143,7 @@ Same spike plus a music folder, a plain file server and a throttled one (64 KB/s
 | Favourite: radio station / FLAC stream | plays / plays, 120 s | same (radio relayed, FLAC not) | yes |
 | Preset button (`button preset_1.single`) | plays the station | same; on an excluded player not relayed | yes |
 | Don't Stop the Music (random tracks) | local track: adds 3 tracks; radio: adds none | same | yes |
-| Material Skin | loads, shows title and station | same; its source list (`material-skin protocols`) also names `arsync:` as Auto-Radio-Sync | yes |
+| Material Skin | loads, shows title and station | same; its source list (`material-skin protocols`) also named `arsync:` as Auto-Radio-Sync (the spike's test scheme, removed in #21) | yes |
 | Disable at runtime | – | Lyrion only marks the plugin `needs-disable` ("takes effect at next restart"); it keeps relaying until then. After the restart core's handlers are in place and radio plays directly; at shutdown `shutdownPlugin` restores them (`routing.t`) | as Lyrion does for every plugin |
 
 Other plugins that look up the http handler: in core only `Slim::Music::Info::isPlaylistURL` (`handlerForProtocol`), which our subclass inherits unchanged; core checks handlers with `isa`, never by class name. Material Skin names a scheme's plugin by the second part of the handler's class name; relay wrappers of plugin stations were `Plugins::AutoRadioSync::HTTP::<handler>`, so Material would have shown Auto-Radio-Sync as the source of e.g. `sverigesradio://`. Fixed. A GitHub code search for `handlerForProtocol` in Perl found no other plugin (it hit the rate limit before `handlerForURL` was searched).

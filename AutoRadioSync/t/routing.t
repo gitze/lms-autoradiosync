@@ -19,6 +19,9 @@ for my $class (qw(Plugins::AutoRadioSync::HTTP Plugins::AutoRadioSync::HTTPS)) {
 	ok eval { require $file; 1 }, "$class loads from its own file" or diag $@;
 }
 
+Plugins::AutoRadioSync::Plugin->initPlugin;
+is_deeply [sort Slim::Player::ProtocolHandlers->registeredHandlers], [qw(http https)], 'the plugin takes over http and https, no scheme of its own';
+
 my $RELAY = 'Plugins::AutoRadioSync::ProtocolHandler';
 my $n = 0;
 
