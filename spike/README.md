@@ -59,6 +59,21 @@ Findings that shaped the code:
 
 Not explained yet: one skip of 1.15 s (after 15 agreeing readings) left no trace in the audio, and the last reading of the run was −1447 ms (quality 0.80). Watch for this on real players.
 
+## AirPlay bridge (2026-12-19, #3)
+
+Right channel replaced by an AirPlay path: squeeze2raop (pinned LMS-Raop build) sending to shairport-sync, a software AirPlay 1 receiver, in the same container. No real speaker needed.
+
+```sh
+export COMPOSE_PROJECT_NAME=spike3 LMS_PORT=9003 CLI_PORT=9103
+docker compose -f docker-compose.yml -f docker-compose.airplay.yml up -d --build
+./lms.sh 02:00:00:00:00:01 playlist play http://stream.srg-ssr.ch/srgssr/srf3/mp3/128
+./lms.sh "" players 0 9                          # the bridge player's id (aa:aa:...)
+./lms.sh <bridge id> playlist play http://stream.srg-ssr.ch/srgssr/srf3/mp3/128
+docker compose exec -u player players measure.py 15 8 10
+```
+
+Bridge log: `out/squeeze2raop.log`. Results and verdict: `docs/adr/0001-bridge-players.md`. In this run `spike1` stalled for 9–12 s several times (its pulse stream had been reopened over 1500 times); the bridge followed it each time. The cause is not known.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
