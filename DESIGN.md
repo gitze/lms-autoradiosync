@@ -60,5 +60,5 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 ## Later
 
 - Per-player opt-out (#1)
-- Bridge players (UPnP/DLNA, Chromecast, AirPlay)
-- HLS/DASH and plugin-protocol stations
+- Bridge players (UPnP/DLNA, Chromecast, AirPlay) (#3)
+- HLS/DASH and plugin-protocol stations (#4)
