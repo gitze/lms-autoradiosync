@@ -14,11 +14,12 @@ my $prefs = preferences('plugin.autoradiosync');
 # players that take strm p/a/u like a Squeezebox; bridges report model squeezelite too, only their model name tells
 my %native = map { $_ => 1 } qw(squeezebox2 squeezebox3 transporter receiver boom baby fab4 squeezelite squeezeplay);
 
-# players the relay can serve at all (group players of the Groups plugin and bridges cannot)
+# players the relay can serve at all (not group players of the Groups plugin, not UPnP/Cast bridges)
 sub supported {
 	my $client = shift;
 	return 0 unless $client && $native{ $client->model || '' };
-	return 0 if ($client->modelName || '') =~ /bridge/i;    # shortcut: bridges stay with core until #3
+	# UPnP/Cast bridges ignore strm p/a and report play points to the second at best; AirPlay's takes them (docs/adr/0001)
+	return 0 if ($client->modelName || '') =~ /bridge/i && ($client->modelName || '') !~ /^RaopBridge$/i;
 	return 1;
 }
 

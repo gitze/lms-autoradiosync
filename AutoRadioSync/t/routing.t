@@ -41,10 +41,12 @@ my $synced = $c->(); $synced->{synced} = 1;
 is play($H, $synced), 'direct', 'a player in a sync group: as core';
 
 # as seen on a real server: bridges report model squeezelite, only the model name tells
-for my $name (qw(RaopBridge CastBridge UPnPBridge)) {
+for my $name (qw(CastBridge UPnPBridge)) {
 	my $bridge = $c->(); $bridge->{modelName} = $name;
-	is play($H, $bridge), 'direct', "a $name player: as core";
+	is play($H, $bridge), 'direct', "a $name player: as core (ignores strm p/a, coarse play points; docs/adr/0001)";
 }
+my $airplay = $c->(); $airplay->{modelName} = 'RaopBridge';
+is play($H, $airplay), 'relay', 'an AirPlay bridge player is relayed (takes strm p/a/u like squeezelite)';
 my $pcp = $c->(); $pcp->{modelName} = 'SqueezeLite-pCP';
 is play($H, $pcp), 'relay', 'piCorePlayer is relayed';
 

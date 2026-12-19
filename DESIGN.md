@@ -38,10 +38,10 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 
 ## Scope of the first version
 
-- **Players:** Squeezebox protocol only (Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP). All such players take part unless unticked on the plugin settings page or excluded on their player settings page (client pref `exclude` of `plugin.autoradiosync`, checked in `relays()`; takes effect at the next stream start) (#1).
+- **Players:** Squeezebox protocol (Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP) and AirPlay bridge players (squeeze2raop, see `docs/adr/0001-bridge-players.md`); `supported()` in `HTTP.pm` decides. All such players take part unless unticked on the plugin settings page or excluded on their player settings page (client pref `exclude` of `plugin.autoradiosync`, checked in `relays()`; takes effect at the next stream start) (#1).
 - **Players in a sync group** (created by the user) are left alone and sync among themselves as before.
 - **Streams:** plain HTTP/HTTPS (ICY) MP3 and AAC (ADTS) streams without transcoding (including those reached via TuneIn, Radio Browser or favorites; TuneIn asks for AAC first).
-- **Fallback:** anything else (bridge players, HLS/DASH, plugin protocols, transcoded streams), or a station the relay cannot open, plays directly as today, just without sync. Radio must never fail because of the plugin.
+- **Fallback:** anything else (UPnP/DLNA and Chromecast bridge players, HLS/DASH, plugin protocols, transcoded streams), or a station the relay cannot open, plays directly as today, just without sync. Radio must never fail because of the plugin.
 - **Station drop-out:** the relay reconnects (its listeners restart on a fresh connection). A station that fails at once, or sends no MP3, is played directly for 10 minutes.
 - **Lyrion 9.0 or newer.** License GPL-2.0.
 
@@ -62,5 +62,4 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 
 ## Later
 
-- Bridge players (UPnP/DLNA, Chromecast, AirPlay) (#3)
 - HLS/DASH and plugin-protocol stations (#4)

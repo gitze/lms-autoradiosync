@@ -21,11 +21,12 @@ AutoRadioSync makes this invisible:
 
 - Lyrion Music Server 9.0 or newer
 - Squeezebox-protocol players: Squeezebox hardware (Touch, Radio, Boom, Classic, Transporter), squeezelite, piCorePlayer, SqueezeAMP
+- AirPlay speakers connected through the AirPlay bridge (squeeze2raop)
 - Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser and your favorites)
 
 Everything else keeps playing exactly as today, just without sync:
 
-- players connected through a bridge (UPnP/DLNA, Chromecast, AirPlay)
+- players connected through the UPnP/DLNA or Chromecast bridge (they cannot report or correct their position precisely enough)
 - players you grouped yourself in Lyrion (they stay in sync with each other, as before)
 - HLS/DASH stations and stations from plugins with their own protocol
 
@@ -35,7 +36,9 @@ Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without
 
 ## Settings
 
-*Settings → Plugins → AutoRadioSync* lists every player it can sync (Squeezebox-protocol players; not group players or bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → AutoRadioSync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+*Settings → Plugins → AutoRadioSync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → AutoRadioSync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+
+AirPlay speakers: set *Start Delay* to 1000 ms (the AirPlay bridge's read-ahead) and adjust *Player Audio Delay* until the speaker sounds in step, as for a Lyrion sync group.
 
 ## FAQ
 
