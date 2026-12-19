@@ -42,7 +42,7 @@ Two players on the relay stay as close as two players in a Lyrion sync group wit
 - **Players in a sync group** (created by the user) are left alone and sync among themselves as before.
 - **Streams:** plain HTTP/HTTPS (ICY) MP3 and AAC (ADTS) streams without transcoding (including those reached via TuneIn, Radio Browser or favorites; TuneIn asks for AAC first).
 - **Fallback:** anything else (UPnP/DLNA and Chromecast bridge players, HLS/DASH, plugin protocols, transcoded streams), or a station the relay cannot open, plays directly as today, just without sync. Radio must never fail because of the plugin.
-- **Station drop-out:** the relay reconnects (its listeners restart on a fresh connection). A station that fails at once, or sends no MP3, is played directly for 10 minutes.
+- **Station drop-out:** the relay's streams end and core retries them like any radio stream that drops (after 5, 10, 15 s, then every 30 s, for up to 5 minutes), which opens the station again. Like core, it retries only players that played more than 10 s. A station that fails at once, or sends no MP3, is played directly for 10 minutes.
 - **Lyrion 9.0 or newer.** License GPL-2.0.
 
 ## Risks: what the spike settled

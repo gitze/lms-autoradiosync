@@ -42,6 +42,9 @@ sub new {
 	# replace an earlier stream of the same player
 	$station->{listeners}{ $client->id } = $self;
 
+	# core retries a live stream that drops; it learns "live" only from headers it reads itself
+	$args->{song}->isLive(1) if $args->{song};
+
 	# the title already playing; later ones arrive with the station's metadata
 	Slim::Player::Protocols::HTTP->parseMetadata($client, undef, "StreamTitle='$station->{nowPlaying}';") if $station->{nowPlaying};
 	return $self;
@@ -52,6 +55,7 @@ sub sysread {
 	my $len  = $_[2];
 	my $s    = $self->{station};
 
+	return 0 if $s->{closed};    # the station dropped: end of stream
 	$self->{pos} = $s->{base} if $self->{pos} < $s->{base};    # fell out of the buffer
 
 	if (!defined $self->{start}) {
