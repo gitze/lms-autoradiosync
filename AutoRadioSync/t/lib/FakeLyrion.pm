@@ -80,6 +80,7 @@ sub id       { $_[0]{id} }
 sub name     { $_[0]{id} }
 sub requestStatus   { }
 sub model           { $_[0]{model} // 'squeezelite' }
+sub modelName       { $_[0]{modelName} // 'SqueezeLite' }
 sub isSynced        { $_[0]{synced} }
 sub outputBufferFullness { $_[0]{obf} // 1_000_000 }    # bytes of decoded audio waiting
 sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }

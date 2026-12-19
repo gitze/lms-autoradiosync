@@ -8,12 +8,13 @@ use base qw(Slim::Player::Protocols::HTTP);
 
 use Slim::Player::ProtocolHandlers;
 
-# players that take strm p/a/u like a Squeezebox (bridges and group players report their own model)
+# players that take strm p/a/u like a Squeezebox; bridges report model squeezelite too, only their model name tells
 my %native = map { $_ => 1 } qw(squeezebox2 squeezebox3 transporter receiver boom baby fab4 squeezelite squeezeplay);
 
 sub relays {
 	my ($client, $song) = @_;
 	return 0 unless $client && $song && $native{ $client->model || '' };
+	return 0 if ($client->modelName || '') =~ /bridge/i;    # shortcut: bridges stay with core until #3
 	return 0 if $client->isSynced(1);    # user-made sync groups sync themselves
 	return 0 if $song->duration;         # not live
 	return 0 unless ($song->currentTrack->content_type || '') eq 'mp3';    # shortcut: MP3 framing only, AAC later

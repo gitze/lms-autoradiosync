@@ -33,8 +33,13 @@ is play('Plugins::AutoRadioSync::HTTPS', $c->(), url => 'https://radio.test/live
 my $synced = $c->(); $synced->{synced} = 1;
 is play($H, $synced), 'direct', 'a player in a sync group: as core';
 
-my $bridge = $c->(); $bridge->{model} = 'RaopBridge';
-is play($H, $bridge), 'direct', 'a bridge player: as core';
+# as seen on a real server: bridges report model squeezelite, only the model name tells
+for my $name (qw(RaopBridge CastBridge UPnPBridge)) {
+	my $bridge = $c->(); $bridge->{modelName} = $name;
+	is play($H, $bridge), 'direct', "a $name player: as core";
+}
+my $pcp = $c->(); $pcp->{modelName} = 'SqueezeLite-pCP';
+is play($H, $pcp), 'relay', 'piCorePlayer is relayed';
 
 is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as core';
 is play($H, $c->(), type => 'aac'), 'direct', 'aac: as core for now';
