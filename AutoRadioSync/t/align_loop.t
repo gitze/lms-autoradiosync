@@ -64,7 +64,7 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
 	report($p, 20.0 - $s2->{start} / 16000 - 15);    # 15 s behind
-	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;    # large offsets must hold for 15 s
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
 
@@ -85,6 +85,14 @@ subtest 'readings that disagree are not acted on' => sub {
 		Plugins::AutoRadioSync::Plugin::_tick();
 	}
 	is_deeply $p->{calls}, [], 'no correction';
+};
+
+subtest 'a large offset that lasts only a few seconds is not acted on' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{start} / 16000 - 4.4);    # seen in the spike: bursts of agreeing but wrong play points
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+	is_deeply $p->{calls}, [], 'no skip';
 };
 
 done_testing;

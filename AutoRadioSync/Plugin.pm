@@ -24,6 +24,8 @@ use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's che
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
 use constant AGREE_N    => 3;      # readings in a row ...
 use constant AGREE      => 0.030;  # ... within this many seconds of each other
+use constant LARGE      => 1.0;    # offsets above this (s) ...
+use constant AGREE_LARGE => 15;    # ... need this many agreeing readings
 use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
 use constant MIN_OUTPUT => 44100 * 4 / 2;    # 0.5 s of 16-bit stereo in the player's output buffer
 
@@ -150,10 +152,13 @@ sub _tick {
 			# act only on AGREE_N readings in a row that agree: single play points can be off by seconds
 			my $seen = $l->{deltas} ||= [];
 			push @$seen, $pos - $refPos;
-			shift @$seen while @$seen > AGREE_N;
-			my @d = sort { $a <=> $b } @$seen;
-			next unless @d == AGREE_N && $d[-1] - $d[0] <= AGREE;
-			my $delta = $d[ AGREE_N / 2 ];
+			shift @$seen while @$seen > AGREE_LARGE;
+			my $agree = sub { my @d = sort { $a <=> $b } @$seen[ -$_[0] .. -1 ]; $d[-1] - $d[0] <= AGREE ? $d[ $_[0] / 2 ] : undef };
+			next unless @$seen >= AGREE_N;
+			my $delta = $agree->(AGREE_N);
+			next unless defined $delta;
+			# wrong play points come in bursts of seconds; a real stall stays, so large steps wait longer
+			next if abs($delta) > LARGE && !(@$seen == AGREE_LARGE && defined $agree->(AGREE_LARGE));
 
 			my $act = Plugins::AutoRadioSync::Align::correction($delta, ($prefs->client($client)->get('minSyncAdjust') || 0) / 1000) or next;
 			my ($what, $secs) = @$act;
