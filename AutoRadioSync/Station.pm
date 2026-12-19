@@ -47,6 +47,11 @@ sub _open {
 			return 0 unless defined $$dataref;
 			if (!$self->{icy}) {
 				my $h = $http->response->headers;
+				# a file, not a live stream: core plays it, from the start (relays() cannot tell yet, see routing.t)
+				if (defined $h->header('Content-Length')) {
+					Plugins::AutoRadioSync::Plugin::fail($self, 'not live (Content-Length)');
+					return 0;
+				}
 				$self->{bps}   = int($1) * 125 if ($h->header('icy-br') || '') =~ /(\d+)/;
 				$self->{title} = $h->header('icy-name');
 				# Async::HTTP always asks for ICY metadata; it must never reach the players

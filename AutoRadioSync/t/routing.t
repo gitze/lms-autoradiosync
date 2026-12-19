@@ -122,6 +122,15 @@ subtest 'a station that sends no MP3 plays directly' => sub {
 	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
 };
 
+# core's scan lets plain http MP3 start before it knows the duration (Scanner::Remote), so a file can look live at first
+subtest 'a file (the server sends its length) plays directly before the player gets any of it' => sub {
+	my ($client, $s, $song) = relayed();
+	FakeLyrion::feed(FakeLyrion::station_http(), "\xff\xfb\x90\x00" . "\x00" x 413, 'Content-Length' => 1_920_000);
+	is FakeLyrion::drain($s), '', 'nothing relayed';
+	is_deeply $client->{calls}, [['playlist', 'jump', 0]], 'the player is restarted';
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets it from core';
+};
+
 subtest 'a closed station that reports its end later changes nothing' => sub {
 	my ($client, $s, $song) = relayed();
 	my $http = FakeLyrion::station_http();
