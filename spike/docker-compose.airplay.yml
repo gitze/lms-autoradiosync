@@ -1,0 +1,4 @@
+# AirPlay variant: docker compose -f docker-compose.yml -f docker-compose.airplay.yml up -d --build
+services:
+  players:
+    build: { context: ., dockerfile: airplay/Dockerfile }
