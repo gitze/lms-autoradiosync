@@ -212,13 +212,21 @@ sub _tick {
 				next if abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
 			}
 
+			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift
+			# behind live with every stall until the reference falls out of the station buffer (seen in the spike, #7)
+			my ($who, $other) = ($l, $ref);
+			if ($delta > LARGE && $prefs->client($ref->{client})->get('maintainSync')) {
+				($who, $other, $delta) = ($ref, $l, -$delta);
+				$client = $ref->{client};
+			}
+
 			my $act = Plugins::AutoRadioSync::Align::correction($delta, ($prefs->client($client)->get('minSyncAdjust') || 0) / 1000) or next;
 			my ($what, $secs) = @$act;
 
 			@$seen = ();
-			$l->{corrections}++;
+			$who->{corrections}++;
 			delete $l->{offset};    # measure afresh
-			main::INFOLOG && $log->info(sprintf("%s is %+.0f ms vs %s: %s", $client->name, $delta * 1000, $ref->{client}->name, $what));
+			main::INFOLOG && $log->info(sprintf("%s is %+.0f ms vs %s: %s", $client->name, $delta * 1000, $other->{client}->name, $what));
 
 			if ($what eq 'pause') {
 				$client->pauseForInterval($secs);
@@ -232,6 +240,11 @@ sub _tick {
 				# too far off to skip or pause (e.g. back from a long pause): reopen its stream, which starts at the others' position
 				$client->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($client)]);
 				$l->{settle} = $now + SETTLE;
+			}
+
+			if ($who == $ref) {    # every reading against the old reference position is void now
+				$_->{deltas} = [], $_->{settle} = $now + SETTLE, delete $_->{offset} for @listeners;
+				last;
 			}
 		}
 	}

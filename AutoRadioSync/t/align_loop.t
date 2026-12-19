@@ -68,6 +68,26 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
 
+subtest 'a reference that stalled catches up; the other player is not held back' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} + 5);    # the reference stalled 5 s (seen in the spike)
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p->{calls}, [], 'the other player plays on';
+	is scalar @{ $ref->{calls} }, 1, 'one correction';
+	is $ref->{calls}[0][0], 'skip', 'behind: skip';
+	cmp_ok abs($ref->{calls}[0][1] - 5), '<', 0.005, 'by 5 s';
+};
+
+subtest 'a reference far behind restarts at the other players position' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} + 15);    # the others would follow it out of the station buffer (spike: restart every 15 s)
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p->{calls}, [], 'the other player plays on';
+	is_deeply $ref->{calls}, [['playlist', 'jump', 0]], 'restart the reference';
+};
+
 subtest 'a paused player is left alone' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
