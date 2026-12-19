@@ -1,0 +1,16 @@
+#!/bin/sh
+# One paced virtual sound card "rec" (stereo). Player 1 is mixed into its left
+# channel, player 2 into its right, so one recording of rec.monitor holds both
+# players sample-aligned.
+set -e
+pulseaudio -D --exit-idle-time=-1 --log-target=stderr
+sleep 1
+pactl load-module module-null-sink sink_name=rec rate=44100 channels=2 >/dev/null
+pactl load-module module-remap-sink sink_name=p1 master=rec channels=2 \
+  master_channel_map=front-left,front-left channel_map=front-left,front-right remix=no >/dev/null
+pactl load-module module-remap-sink sink_name=p2 master=rec channels=2 \
+  master_channel_map=front-right,front-right channel_map=front-left,front-right remix=no >/dev/null
+
+PULSE_SINK=p1 squeezelite -s lms -n spike1 -m 02:00:00:00:00:01 -o default &
+PULSE_SINK=p2 squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o default &
+wait

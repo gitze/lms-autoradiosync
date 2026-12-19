@@ -1,0 +1,17 @@
+# Spike environment: local Lyrion + two squeezelite players whose audio is captured
+# side by side (player 1 = left, player 2 = right) to measure their real offset.
+services:
+  lms:
+    image: lmscommunity/lyrionmusicserver
+    volumes:
+      - ./.lms-config:/config:rw
+      - ../AutoRadioSync:/config/cache/Plugins/AutoRadioSync:ro
+    ports:
+      - "127.0.0.1:9000:9000/tcp"
+      - "127.0.0.1:9090:9090/tcp"
+
+  players:
+    build: players
+    depends_on: [lms]
+    volumes:
+      - ./out:/out

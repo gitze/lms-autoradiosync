@@ -40,7 +40,7 @@ Then open http://localhost:9000. After changing Perl code, restart the container
 docker restart lms-dev
 ```
 
-Players: squeezelite instances pointed at the dev server (`squeezelite -s <host> -n <name>`). The exact setup for measuring sync without audio output is part of the spike and will be documented here.
+Players: squeezelite instances pointed at the dev server (`squeezelite -s <host> -n <name>`). For measuring sync, [spike/](spike/README.md) has a complete setup: Lyrion, two squeezelite players and an audio capture that measures their real offset.
 
 ## Logging
 
