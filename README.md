@@ -41,7 +41,7 @@ Everything else keeps playing exactly as today, just without sync:
    ```
 3. *Auto Radio Sync* now appears in the list of available plugins. Tick it, click *Save Settings* and restart Lyrion when asked.
 
-Updates show up in the same list. To remove the plugin, untick it there and restart.
+Updates show up in the same list. To turn the plugin off, untick it there and restart Lyrion: it keeps syncing until the restart, because Lyrion cannot switch a plugin off while running. After the restart radio plays directly again.
 
 *Settings → Auto Radio Sync* lists the stations it relays and their players.
 
