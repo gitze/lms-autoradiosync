@@ -22,6 +22,7 @@ use Plugins::AutoRadioSync::Station;
 
 use constant TICK       => 1.0;
 use constant LEAD       => 0.3;    # guessed start-up time of a new player; the correction loop removes the rest
+use constant AIRPLAY_READ_AHEAD => 1.0;    # squeeze2raop's default read_ahead (s); the loop removes the rest
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
 use constant AVG_N      => 8;      # small offsets: average this many readings ...
@@ -135,8 +136,11 @@ sub startByte {
 		return $station->byteAt($station->liveTime - (($prefs->get('bufferSecs') || 3) + 1)) // $station->{base};
 	}
 
-	# like a sync group's start: a player with a known start delay is sent off that much earlier
-	my $lead = LEAD + ($prefs->client($client)->get('startDelay') || 0) / 1000;
+	# like a sync group's start: a player with a known start delay is sent off that much earlier;
+	# an AirPlay bridge without one plays its read-ahead later than it receives (docs/adr/0001)
+	my $delay = ($prefs->client($client)->get('startDelay') || 0) / 1000;
+	$delay ||= AIRPLAY_READ_AHEAD if ($client->modelName || '') eq 'RaopBridge';
+	my $lead = LEAD + $delay;
 	my $byte = $station->byteAt($pos + $lead) // $station->{total};
 	main::INFOLOG && $log->info(sprintf("%s joins %s at %.3f s", $client->name, $station->{url}, $pos + $lead));
 	return $byte;

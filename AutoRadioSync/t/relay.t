@@ -83,6 +83,24 @@ subtest 'a player with a start delay starts that much further ahead' => sub {
 	is ord substr($audio, 4, 1), 97, 'first frame is frame 97';
 };
 
+subtest 'an AirPlay bridge without a start delay starts its read-ahead (1 s) further ahead' => sub {
+	my $url = 'arsync://radio.test/airplay';
+	my ($p1, $ap, $set) = map { FakeLyrion::Client->new($_) } qw(ap1 ap2 ap3);
+	$_->{modelName} = 'RaopBridge' for $ap, $set;
+	$FakeLyrion::prefs{ap3}{startDelay} = 200;    # set by the user: taken as it is
+
+	my $s1 = $PH->new({ url => $url, client => $p1 });
+	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 200), 'icy-br' => 128);
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+
+	# 2.0 s + 0.3 s lead + 1.0 s read-ahead = 3.3 s: frames last 26.1 ms, so frame 128
+	is ord substr(FakeLyrion::drain($PH->new({ url => $url, client => $ap })), 4, 1), 128, 'no start delay: frame 128';
+	# 2.0 s + 0.3 s + 0.2 s = 2.5 s: frame 97, as for any player with that start delay
+	is ord substr(FakeLyrion::drain($PH->new({ url => $url, client => $set })), 4, 1), 97, 'start delay 200 ms: frame 97';
+};
+
 subtest 'an AAC station: a new listener starts on an ADTS frame' => sub {
 	my $url = 'arsync://radio.test/aac';
 	my ($p1, $p2) = map { FakeLyrion::Client->new($_) } qw(a1 a2);

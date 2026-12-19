@@ -19,7 +19,7 @@ The UPnP bridge's own changelog says of core sync: "continuous synchro does not 
 
 ## Verdict per bridge type
 
-- **AirPlay:** realistic. The play point describes the device's real output, corrections reach the device, and the existing per-player settings cover the rest: *Player Audio Delay* (`playDelay`) for the speaker's own output latency, *Start Delay* (`startDelay`) for the bridge's read-ahead. No new setting is needed.
+- **AirPlay:** realistic. The play point describes the device's real output, corrections reach the device, and the existing per-player settings cover the rest: *Player Audio Delay* (`playDelay`) for the speaker's own output latency. The bridge's read-ahead is allowed for automatically (below). No new setting is needed.
 - **UPnP/DLNA:** not realistic. The play point has 1 s resolution plus up to 1 s age. The renderer's buffer is unknown. Corrections are ignored, so the only lever would be restarting the stream, which costs the listener seconds of silence each time.
 - **Chromecast:** same as UPnP, with a finer `currentTime` but the same 1 s polling, no timestamp and no corrections.
 
@@ -42,5 +42,7 @@ Not covered: a real AirPlay speaker (its own output latency, Wi-Fi), AirPlay 2â€
 ## Consequences
 
 - AirPlay bridge players take part from the next stream start, unless excluded on their player settings page.
-- Users should set *Start Delay* to the bridge's `read_ahead` (1000 ms by default) and tune *Player Audio Delay* per speaker, as they already do for Lyrion sync groups with AirPlay.
+- An AirPlay bridge player whose *Start Delay* is 0 (Lyrion's default) gets the bridge's default `read_ahead`, 1 s, as extra start lead (`startByte`), so users need not set it. A *Start Delay* the user sets is taken as it is. A different `read_ahead` is corrected by the loop.
+- *Player Audio Delay* is still tuned per speaker if needed, as for Lyrion sync groups with AirPlay.
+- The reference is a native player whenever one listens (`reference()`): a bridge that is still off at its start must not pull the others along. That happened on the real server when an AirPlay player became the reference after a restart: the others were paused by about 1 s.
 - If real speakers show trouble, add `RaopBridge` back to the exclusion in `relays()`; nothing else depends on it.

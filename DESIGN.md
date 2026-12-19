@@ -25,7 +25,7 @@ The first idea (v1, commit `2001c5d`, never tested) put players on the same stat
   - timed start: `startAt` / `resume` (`strm u`)
   - position: `playPoint` (STMt jiffies + elapsed), requested more often via `requestStatus`
   - drift correction: `skipAhead` / `pauseForInterval`
-- **Each player's existing sync settings apply** as in a Lyrion sync group: `maintainSync` (off: starts aligned, not corrected afterwards), `minSyncAdjust` (smallest correction), `playDelay` (output delay, added to its position), `startDelay` (added to its start lead), `packetLatency` (already in core's play point timestamps).
+- **Each player's existing sync settings apply** as in a Lyrion sync group: `maintainSync` (off: starts aligned, not corrected afterwards), `minSyncAdjust` (smallest correction), `playDelay` (output delay, added to its position), `startDelay` (added to its start lead; 0 on an AirPlay bridge means its 1 s read-ahead), `packetLatency` (already in core's play point timestamps).
 - **Serving bytes:** the plugin registers its own handlers for `http`/`https` (subclasses of core's). For a relayed stream `canDirectStreamSong` returns false and `new` returns a stream object that `sysread`s from the ring buffer; for everything else both defer to core. Core's handlers are restored on shutdown.
 - **Start:** a new listener starts on the MP3 frame at the reference listener's position plus 0.3 s (its start-up time); the first listener starts `bufferSecs` + 1 s behind live. The correction loop removes the rest.
 - **Joining** a station is silent for the others; there is no on-device message.

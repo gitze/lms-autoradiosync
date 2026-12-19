@@ -38,7 +38,7 @@ Not released yet. To try the prototype, copy the `AutoRadioSync` folder (without
 
 *Settings → Plugins → AutoRadioSync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → AutoRadioSync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
 
-AirPlay speakers: set *Start Delay* to 1000 ms (the AirPlay bridge's read-ahead) and adjust *Player Audio Delay* until the speaker sounds in step, as for a Lyrion sync group.
+AirPlay speakers need no start delay: AutoRadioSync allows for the AirPlay bridge's 1 s read-ahead itself. If a speaker still sounds slightly out of step, adjust its *Player Audio Delay*.
 
 ## FAQ
 
