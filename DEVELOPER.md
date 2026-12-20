@@ -75,6 +75,8 @@ Long or parallel spike runs go to the home server instead of the laptop: `spike/
 
 The workflow `.github/workflows/lyrion-versions.yml` runs it every Monday and on demand (Actions → Lyrion versions → Run workflow, optionally for one tag) for `latest`, the newest patch of each minor from `install.xml`'s `minVersion` on, and `dev`. Each tag's results are an artifact of the run. A failing released tag opens an issue "Checks fail on Lyrion <tag>" labelled `needs-triage`, or comments on the open one; a failing `dev` only fails the run.
 
+The plugin is offered up to Lyrion 9.x (`maxTarget="9.*"` in `repo.xml`, `maxVersion` in `install.xml`). When a Lyrion 10 appears and its checks pass, raise both and release.
+
 ## Lyrion source
 
 The design was checked against the `public/9.0` branch of [LMS-Community/slimserver](https://github.com/LMS-Community/slimserver). The most relevant files:
