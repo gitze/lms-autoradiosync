@@ -329,6 +329,17 @@ Nothing to change in the plugin.
 
 Not tested: a 9.2 release (none exists; the nightly can still change), 9.1.2, Windows and macOS installs, real players on 9.2.
 
+## Pre-roll bypass (2026-12-20, #39)
+
+`relays()` now logs at INFO why it leaves a stream to core. With that, `preroll.m3u` on 9.1.1 (`spike1`, 10 tries, station closed before each) showed two causes for the station after the ad playing directly:
+
+- **First play after a server start: `format ''`.** The playlist's next stream is a clone of the playlist Song, which core does not scan, so the fresh track has no content type. Core's `Song::open` takes the format from `Slim::Music::Info::contentType` (the URL's suffix then); `relays()` read `content_type` and refused. This was the miss on the first try on 9.2 as well.
+- **"ended" 2–3 ms after opening.** `Async::HTTP` (9.1) reads the body at once when the headers came without a `Connection` header and with no body bytes after them. `Net::HTTP::NB::can_read` always says yes, so the non-blocking read gets EAGAIN and `onStream` is handed undef. The station returned 0 for it, which ends the stream, and the station was then marked failed for 600 s. It happened twice in about 13 relayed tries, then every try went direct until the mark expired. The ad has nothing to do with it; it only needs the headers to arrive alone.
+
+After the fix (undef means "no data yet", as in core's `Scanner::Remote`; the format is asked as `Song::open` asks it): 10 of 10 tries relayed, the first one right after a server start. With the radio temporarily sending its audio 50 ms after the headers (headers alone every time), 3 of 3 relayed; the first body read came 51 ms after the headers and the stream went on.
+
+Not tested: 9.0.4 and 9.2.0 after the fix (same plugin path), real TuneIn pre-rolls.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
