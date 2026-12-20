@@ -16,6 +16,17 @@ Drafts for [LMS-Community/slimserver](https://github.com/LMS-Community/slimserve
 - Each draft starts with `Title:`; the rest is the issue body.
 - Number for the cross-link in the two-player draft: fill in once the redirect issue is posted.
 
+## Pull requests
+
+- No CONTRIBUTING, no PR template. README: fork, branch, PR. Fixes go to `public/9.2`.
+- PRs without an issue are common and get merged (#1764, #1765, #1773, #1749).
+- The PRs that got in: what's broken, why, what changes, what stays the same, how it was tested. Short. Tests as standalone `t/*.t` with stubs (`t/playlist_remote_tracks.t`).
+- The maintainer pushes back on PRs built on other PRs and on long AI-written replies (#1756, #1750). One PR for both remote-playlist fixes, #49 later on its own.
+
+## Tested fix
+
+[fix-remote-playlist.diff](fix-remote-playlist.diff): both remote-playlist fixes, as tested on 9.2.0 (has one debug line, `fix47:`, to drop before a PR). Results in the two drafts.
+
 ## How they were tested
 
 Lyrion without AutoRadioSync installed (`spike/docker-compose.core.yml`), `spike/core-preroll.py`, local test server `spike/radio/radio.py`. Details in `spike/README.md`, "Lyrion alone".

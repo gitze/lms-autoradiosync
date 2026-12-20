@@ -50,31 +50,50 @@ public/9.2, same in 9.1:
 
 ### Possible fix
 
-Each Song needs its own view of the list. A sketch, not tested: the Song keeps the entries it started with and walks those.
+Each Song walks the list of its own scan. `parsePlaylist` already has that list (`@results`), and a redirect swap changes it in place. So the Song keeps a reference to it, and `getNextEntry` takes it.
 
 ```diff
+--- a/Slim/Utils/Scanner/Remote.pm
++++ b/Slim/Utils/Scanner/Remote.pm
+@@ sub parsePlaylist {
+ 	# Link the found tracks with the playlist
+ 	$playlist->setTracks( \@results );
+ 
++	# The Song walks this scan's entries. Another player's scan of the same URL replaces the shared list.
++	if ( my $song = $args->{song} ) {
++		$song->_entries( \@results ) unless $song->_entries;
++	}
++
 --- a/Slim/Player/Song.pm
 +++ b/Slim/Player/Song.pm
 @@ my @_playlistCloneAttributes = qw(
 -	_playlist _scanDone
 +	_playlist _scanDone _entries
 @@ sub _getNextPlaylistTrack {
- 	my $playlist = Slim::Schema->objectForUrl( {url => $self->_track()->url, playlist => 1} );
-+	# another scan of this URL can replace the entries, keep the ones we started with
-+	$self->_entries([ $playlist->tracks ]) unless $self->_entries;
 -	my $track = $playlist->getNextEntry($self->_currentTrack() ? {after => $self->_currentTrack()} : undef);
 +	my $track = $playlist->getNextEntry({
-+		tracks => $self->_entries,
-+		$self->_currentTrack() ? (after => $self->_currentTrack()) : (),
++		($self->_entries() ? (tracks => $self->_entries()) : ()),
++		($self->_currentTrack() ? (after => $self->_currentTrack()) : ()),
 +	});
 --- a/Slim/Schema/RemotePlaylist.pm
 +++ b/Slim/Schema/RemotePlaylist.pm
 @@ sub getNextEntry {
 -	for my $track ( $playlist->tracks ) {
++	# a Song brings the entries of its own scan, see Scanner::Remote::parsePlaylist
 +	for my $track ( $args->{tracks} ? @{ delete $args->{tracks} } : $playlist->tracks ) {
 ```
 
-This would also fix #<redirect issue> (the old pre-roll stays in the Song's copy). The catch: an entry that gets redirected after the Song took its copy stays the unscanned original there. Remembering the position instead of the URL would avoid that, but needs care with nested playlists.
+`_entries` is cloned with the Song, so the next entry comes from the same list. Songs that never went through `parsePlaylist` work as before. Together with the fix in #<redirect issue> (the swap moves the Song to the new track), the Song's list and its current track stay in step.
+
+### Tested
+
+9.2.0 nightly with both fixes, Docker, no plugins:
+
+| Case | before | after |
+|---|---|---|
+| local m3u, B 0.2 s after A | 10 of 10 stop | 0 of 10 |
+| TuneIn s6814, B 0.3 s after A | 1 of 10 stop | 0 of 10 |
+| local, ad redirected late (one player) | 10 of 10 stop | 0 of 10 |
 
 ### Log
 
