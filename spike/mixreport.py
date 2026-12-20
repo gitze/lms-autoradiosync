@@ -65,10 +65,17 @@ def load(d, tag, log):
 
 
 def report(evs, offs, gaps, status, plug):
-    rows = []
+    rows, station = [], {}
     for i, (te, what) in enumerate(evs):
+        m = re.match(r"(\S+) play ([AB])$", what)
+        if m:
+            station[m.group(1)] = m.group(2)
+        m = re.match(r"(?:burst: )?all four (?:play )?(?:at once)?\s*([AB])?", what)
+        if m:
+            for n in ("spike1", "spike2", "air1", "air2"):
+                station[n] = m.group(1) or "A"
         tn = evs[i + 1][0] if i + 1 < len(evs) else te + timedelta(seconds=60)
-        win = [o for o in offs if te <= o[0] < tn]
+        win = [o for o in offs if te <= o[0] < tn - timedelta(seconds=2.5)]    # a reading covers 2 s either side of its time
         settled = {}
         if win:
             names = sorted({k for _, _, v in win for k in v} | {r for _, r, _ in win})
@@ -88,10 +95,20 @@ def report(evs, offs, gaps, status, plug):
                 sync = (win[j][0] - te).total_seconds()
                 break
         g = [f"{n}:{s:.2f}" for tg, n, s in gaps if te <= tg < tn]
-        st = {}
+        st, raw = {}, {}
         for ts, n, r in status:
             if te <= ts <= tn + timedelta(seconds=1):
+                raw[n] = r
                 st[n] = f"{r.get('mode', '?')}{'' if r.get('player_connected', 1) else '(disc)'}:{(r.get('current_title') or '')[:16]}"
+        # Lyrion against the audio: playing but silent, or stopped but heard; a title of the other station
+        last = win[-1] if win else None
+        for n, r in raw.items():
+            heard = last is not None and (last[1] == n or last[2].get(n) is not None)
+            if last is not None and (r.get("mode") == "play") != heard:
+                st[n] += " <-- " + ("silent" if not heard else "heard")
+            title = r.get("current_title") or ""
+            if station.get(n) and r.get("mode") == "play" and not title.startswith(("Two" if station[n] == "B" else "Spike")):
+                st[n] += f" <-- title, on {station[n]}"
         pl = [p for tp, p in plug if te <= tp < tn and ("not relayed" not in p)]
         rows.append((te, what, ref, settled, sync, g, st, pl))
     return rows
@@ -106,6 +123,33 @@ def fmt(rows):
             print(f"      {p}")
 
 
+def summary(rows):
+    """The scripted rounds, one line per step over all rounds: offsets once settled, time to sync, gaps on the
+    players the step does not touch, what Lyrion showed wrong."""
+    steps, k, inround = {}, {}, False
+    for row in rows:
+        what = row[1]
+        if what.startswith("=== round"):
+            inround, k = True, {}
+            continue
+        if what.startswith("=== chaos"):
+            break
+        if not inround:
+            continue
+        k[what] = k.get(what, 0) + 1
+        steps.setdefault((what, k[what]), []).append(row)
+    for (what, _), rs in steps.items():
+        offs = [abs(v) for r in rs for n, v in r[3].items() if n != r[2] and isinstance(v, float)]
+        syncs = [r[4] for r in rs if r[4] is not None]
+        actor = what.split()[0]
+        others = [g for r in rs for g in r[5] if not g.startswith(actor + ":")]
+        wrong = sorted({f"{n}: {v.split('<-- ')[1]}" for r in rs for n, v in r[6].items() if "<--" in v})
+        print(f"{what:<26} n={len(rs)} | |offset| {'-' if not offs else f'{min(offs):.0f}-{max(offs):.0f} ms'}"
+              f" | sync {'-' if not syncs else f'{min(syncs):.0f}-{max(syncs):.0f} s'} ({len(syncs)}/{len(rs)})"
+              f" | gaps on others {len(others)} {' '.join(others[:6])} | {', '.join(wrong)}")
+
+
 if __name__ == "__main__":
     d, tag = sys.argv[1], sys.argv[2]
-    fmt(report(*load(d, tag, sys.argv[3] if len(sys.argv) > 3 else None)))
+    rows = report(*load(d, tag, sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "--sum" else None))
+    summary(rows) if "--sum" in sys.argv else fmt(rows)
