@@ -25,6 +25,22 @@ docker compose up -d --build
 
 Local test station that can drop out: `http://radio:8000/live.mp3` (MP3 128k, ICY, noise, follows the wall clock like a live stream). `docker compose exec radio touch /tmp/down` takes it away (connections end, new ones are refused), `docker compose exec radio rm /tmp/down` brings it back. `http://radio:8000/plain.mp3` is the same station without any ICY header or metadata. `http://radio:8000/preroll.m3u` is a TuneIn-like playlist: a 5 s ad file (Content-Length, a new URL on every fetch), then the station (#35).
 
+### On ars-spike (home server)
+
+Long runs (soak, matrix) should not depend on the laptop staying awake. `ars-spike` is a Debian LXC with Docker on the home Proxmox (CT 122, 4 cores, 4 GB, `ssh ars-spike` as root). `remote.sh` copies this worktree to `ars-spike:/srv/spikes/$COMPOSE_PROJECT_NAME/` (without `.git`, `.lms-config*`, `out/`, `check-out/`), then runs the command in its `spike/` with `COMPOSE_PROJECT_NAME`, `LMS_PORT`, `CLI_PORT`, `LMS_TAG` and `LMS_CONFIG` as set locally. `COMPOSE_PROJECT_NAME` is required; give each spike its own name and ports, as above.
+
+```sh
+export COMPOSE_PROJECT_NAME=spike7 LMS_PORT=9007 CLI_PORT=9107
+spike/remote.sh docker compose up -d --build
+spike/remote.sh ./lms.sh 02:00:00:00:00:01 playlist play http://radio:8000/live.mp3
+spike/remote.sh ./check.sh 9.1.1
+spike/remote.sh -d ./soak.sh 12       # detached, 12 h: keeps running when the laptop sleeps
+spike/remote.sh tail -f remote.log    # output of the detached run
+spike/remote.sh docker compose down
+```
+
+Ports are bound to localhost on ars-spike; for the web UI: `ssh -N -L 9007:localhost:9007 ars-spike`, then http://localhost:9007. Results stay there (`ssh ars-spike cat /srv/spikes/spike7/spike/check-out/9.1.1/result.txt`).
+
 More players for a load test (`extra3`, `extra4`, …, on their own unrecorded sound card; `spike1`/`spike2` are still measured):
 
 ```sh

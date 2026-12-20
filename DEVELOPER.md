@@ -71,6 +71,8 @@ Tests fake the few Lyrion classes the plugin touches (`t/lib/FakeLyrion.pm`), so
 spike/check.sh 9.2.0
 ```
 
+Long or parallel spike runs go to the home server instead of the laptop: `spike/remote.sh <command>` runs any spike command on `ars-spike` (see [spike/README.md](spike/README.md#on-ars-spike-home-server)).
+
 The workflow `.github/workflows/lyrion-versions.yml` runs it every Monday and on demand (Actions → Lyrion versions → Run workflow, optionally for one tag) for `latest`, the newest patch of each minor from `install.xml`'s `minVersion` on, and `dev`. Each tag's results are an artifact of the run. A failing released tag opens an issue "Checks fail on Lyrion <tag>" labelled `needs-triage`, or comments on the open one; a failing `dev` only fails the run.
 
 ## Lyrion source
