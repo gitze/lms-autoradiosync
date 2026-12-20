@@ -289,7 +289,8 @@ sub _tick {
 
 		my ($ref, $refPos) = reference($station) or next;
 		Scalar::Util::weaken($station->{ref} = $ref);    # shown on the admin page; not a reason to keep a stream (#28)
-		for my $l (@listeners) {
+		# native players first: one ahead of a stalled reference moves the reference, before a bridge follows it (a bridge never does)
+		for my $l (sort { bridge($a) <=> bridge($b) } @listeners) {
 			next if $l == $ref || ($l->{settle} || 0) > $now;
 			my $client = $l->{client};
 			next unless $prefs->client($client)->get('maintainSync');

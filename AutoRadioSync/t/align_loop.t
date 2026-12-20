@@ -139,6 +139,26 @@ subtest 'a reference far behind restarts at the other players position' => sub {
 	is_deeply $ref->{calls}, [['playlist', 'jump', 0]], 'restart the reference';
 };
 
+# mixed spike (1.1): the native reference stalled 2.5 s; a bridge visited first followed it (a 2 s pause), then
+# the reference was skipped against the other native player and the bridge skipped back
+subtest 'a stalled reference is corrected before a bridge follows it' => sub {
+	for my $round (1 .. 8) {    # the loop visits the listeners in hash order
+		my ($ref, $p, $s1, $s2) = pair();
+		my $b = FakeLyrion::Client->new("b$n");
+		$b->{modelName} = 'RaopBridge';
+		my $s3 = FakeLyrion::tune("http://radio.test/loop$n", $b);
+		FakeLyrion::drain($s3);
+		delete $s3->{lead};
+		push @held, $s3;
+		report($ref, 20.0);
+		report($p, 20.0 - $s2->{startSec} + 2.5);
+		report($b, 20.0 - $s3->{startSec} + 2.5);
+		Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 4;
+		is_deeply $b->{calls}, [], "round $round: the bridge plays on";
+		is_deeply [map { $_->[0] } @{ $ref->{calls} }], ['skip'], "round $round: the reference skips";
+	}
+};
+
 subtest 'a reference that fell behind the ring buffer is restarted, not followed' => sub {
 	# seen in the soak test (#12): the reference stalled until it played over 60 s behind live; a
 	# restart of the other cannot reach its position, starts on the oldest frame and repeats every 15 s
