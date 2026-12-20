@@ -57,9 +57,9 @@ streams; [ "$r" = 0 ] && [ "$d" = 0 ]; ok $? "station closed 45 s after both sto
 docker compose exec -T lms cat /config/logs/server.log > $R/server.log
 ! grep -i autoradiosync $R/server.log | tee -a $R/result.txt | grep -q .; ok $? "no warning or error from the plugin in server.log"
 
-# extra, reports only: TuneIn-like pre-roll playlist (#35, #39), station after the ad should go through the relay
+# extra, reports only: TuneIn-like pre-roll playlist (#35, #39); spike1 alone plays the station after the ad as core does (#50)
 lms $p1 playlist play http://radio:8000/preroll.m3u; sleep 25
-streams; say "     extra: preroll.m3u station after the ad $([ "$r" = 1 ] && echo relayed || echo NOT relayed)"
+streams; say "     extra: preroll.m3u station after the ad, alone: $([ "$d" = 1 ] && echo direct || echo NOT direct)"
 t() { ./lms.sh $p1 time ? | sed -n 's/.*"_time":"*\([0-9.]*\).*/\1/p'; }    # a stuck player (#44) shows no change
 t1=$(t); sleep 5; say "     extra: spike1 play time ${t1:-?} s, 5 s later $(t) s"
 lms $p1 stop
