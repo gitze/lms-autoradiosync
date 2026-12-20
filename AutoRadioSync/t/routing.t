@@ -217,6 +217,31 @@ subtest 'a file in a playlist entry (TuneIn pre-roll) restarts that same stream,
 	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... which now gets the ad from core';
 };
 
+# the player can have the relayed stream's response headers on their way when the restart sends it to the file;
+# core takes them for the file's and says go on too early, and squeezelite then waits forever, silent (#44)
+subtest 'a player that does not start after the restart is restarted once more' => sub {
+	my ($client, $s, $song) = relayed();
+	$song->{playlist} = 1;
+	$client->{streamingSong} = $song;
+	FakeLyrion::feed(FakeLyrion::station_http(), "\xff\xfb\x90\x00" . "\x00" x 413, 'Content-Length' => 1_920_000);
+	@$client{qw(waiting bf)} = (1, 0);    # waitingToPlay, nothing in its buffer
+	FakeLyrion::fire($client);
+	is_deeply $client->{calls}, [['playlist', 'jump', '+0'], ['playlist', 'jump', '+0']], 'restarted again';
+	FakeLyrion::fire($client);
+	is scalar @{ $client->{calls} }, 2, 'only once';
+};
+
+subtest 'a player that starts after the restart is left alone' => sub {
+	for my $state ([0, 0, 'plays'], [1, 30_000, 'is getting its stream'], [0, 0, 'was stopped', 1]) {
+		my ($waiting, $bf, $what, $stopped) = @$state;
+		my ($client, $s, $song) = relayed();
+		FakeLyrion::feed(FakeLyrion::station_http(), "\xff\xfb\x90\x00" . "\x00" x 413, 'Content-Length' => 1_920_000);
+		@$client{qw(waiting bf paused)} = ($waiting, $bf, $stopped);
+		FakeLyrion::fire($client);
+		is scalar @{ $client->{calls} }, 1, "not restarted again: it $what";
+	}
+};
+
 subtest 'a closed station that reports its end later changes nothing' => sub {
 	my ($client, $s, $song) = relayed();
 	my $http = FakeLyrion::station_http();

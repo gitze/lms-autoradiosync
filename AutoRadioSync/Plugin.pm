@@ -39,6 +39,7 @@ use constant AGREE      => 0.030;  # large offsets: readings must lie within thi
 use constant LARGE      => 1.0;    # offsets above this (s) ...
 use constant AGREE_LARGE => 15;    # ... need this many agreeing readings
 use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
+use constant STARTS_WITHIN => 5;   # a player restart() sent to a new stream has part of it by then
 use constant MIN_OUTPUT => 44100 * 4 / 2;    # bytes in the player's output buffer: 0.25 s (8 bytes a frame, see OUTPUT_RATE)
 use constant OUTPUT_RATE => 48000 * 8;      # output buffer bytes a second: 8 a frame (squeezelite, SqueezePlay); 48 kHz errs on the safe side
 use constant KEEP       => 0.5;    # audio (s) a skip leaves in the player's output buffer
@@ -115,9 +116,22 @@ sub fail {
 # reopen a player's stream. An entry of several streams (TuneIn: an ad, then the station) restarts the same Song
 # ('+0': core's restart); a jump to its index rescans it, and TuneIn's ad comes back under a new URL each time (#35, #40)
 sub restart {
-	my $client = shift;
-	my $song   = $client->streamingSong;
+	my ($client, $again) = @_;
+	my $song = $client->streamingSong;
 	$client->execute(['playlist', 'jump', $song && $song->isPlaylist ? '+0' : Slim::Player::Source::playingSongIndex($client)]);
+	return if $again;
+	Slim::Utils::Timers::killTimers($client, \&_started);
+	Slim::Utils::Timers::setTimer($client, Time::HiRes::time() + STARTS_WITHIN, \&_started);
+}
+
+# The player can have the old stream's response headers on their way when the restart sends it to a direct stream
+# (TuneIn's ad). Core takes them for the new stream's and sends its go-ahead (cont) early; squeezelite then ignores
+# the real one and waits forever, silent (#44). Core cannot tell whose headers they are: restart it once more.
+sub _started {
+	my $client = shift;
+	return if !$client->isPlaying || $client->isPlaying('really') || $client->bufferFullness;
+	$log->warn($client->name . ' has not started ' . STARTS_WITHIN . ' s after a restart: restarting it once more');
+	restart($client, 1);
 }
 
 sub getDisplayName { 'PLUGIN_AUTORADIOSYNC' }
