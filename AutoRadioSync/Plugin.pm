@@ -38,7 +38,7 @@ use constant SIGNIFICANT => 3;     # ... and act only if the mean is this many s
 use constant ACT        => 0.020;  # ... and at least this far off: a player's readings hold an error of up to ~14 ms for seconds (#38)
 use constant AGREE      => 0.030;  # large offsets: readings must lie within this many seconds of each other
 use constant LARGE      => 1.0;    # offsets above this (s) ...
-use constant AGREE_LARGE => 15;    # ... need this many agreeing readings
+use constant AGREE_LARGE => 4;     # ... need this many readings in a row that agree (#53)
 use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
 use constant STARTS_WITHIN => 5;   # a player restart() sent to a new stream has part of it by then
 use constant MIN_OUTPUT => 44100 * 4 / 2;    # bytes in the player's output buffer: 0.25 s (8 bytes a frame, see OUTPUT_RATE)
@@ -255,16 +255,22 @@ sub _tick {
 			# play points are noisy (+-20 ms on TECHO5) and can be off by seconds now and then
 			my $seen = $l->{deltas} ||= [];
 			push @$seen, $pos - $refPos;
-			shift @$seen while @$seen > AGREE_LARGE;
+			shift @$seen while @$seen > AVG_N;
 
 			# a joiner's readings are its start-up miss and agree from the first or second one on (the first can be
 			# off by 0.3 s): act on the first JOIN_N that agree, not 8-15 s later with the next players joining (home: 5 s apart)
 			my @j = sort { $a <=> $b } @$seen[ -(@$seen < JOIN_N ? @$seen : JOIN_N) .. -1 ];
 			my $mid = ($j[ $#j / 2 ] + $j[ @j / 2 ]) / 2;    # their median
 			my $join = exists $l->{lead} && @$seen >= JOIN_N && @$seen < AVG_N && $j[-1] - $j[0] <= AGREE && abs($mid) <= MAX_MISS;
-			next unless $join || @$seen >= AVG_N;
+			# a stall: readings agree on the new offset from the first one after it on; squeezelite's elapsed runs on
+			# through a stall and jumps back (#33), one wrong reading that the agreement leaves out
+			my @d = @$seen < AGREE_LARGE ? () : sort { $a <=> $b } @$seen[ -AGREE_LARGE() .. -1 ];
+			my $dmid = @d && ($d[ $#d / 2 ] + $d[ @d / 2 ]) / 2;
+			my $large = !$join && @d && $d[-1] - $d[0] <= AGREE && abs($dmid) > LARGE;
+			next unless $join || $large || @$seen >= AVG_N;
 			my ($delta, $mean, $var) = ($mid, $mid, 0);    # a joiner: trusted as its readings agree
-			unless ($join) {
+			($delta, $mean) = ($dmid) x 2 if $large;
+			unless ($join || $large) {
 				my @w = @$seen[ -AVG_N() .. -1 ];
 				$mean = 0; $mean += $_ / AVG_N for @w;
 				$var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
@@ -272,13 +278,7 @@ sub _tick {
 				$delta = ($s[ AVG_N / 2 - 1 ] + $s[ AVG_N / 2 ]) / 2;    # median: after a step (a stall) the new level, where the mean takes only part of it
 			}
 			$l->{offset} = $delta;    # shown on the admin page
-			if (!$join && abs($mean) > LARGE) {
-				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
-				next unless @$seen == AGREE_LARGE;
-				my @d = sort { $a <=> $b } @$seen;
-				next if $d[-1] - $d[0] > AGREE;
-				$delta = $d[ @d / 2 ];
-			}
+			next if !$join && !$large && abs($mean) > LARGE;    # a step over a second whose readings do not agree (yet)
 			# the first offset after a join is how far its start-up missed; seconds more are a failed start, no start-up
 			my $lead = delete $l->{lead};
 			learn($client, $lead, $delta, $l->{cold}) if defined $lead && abs($delta) <= MAX_MISS;
