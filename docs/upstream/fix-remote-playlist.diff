@@ -1,0 +1,66 @@
+diff -ru a/Slim/Player/Song.pm b/Slim/Player/Song.pm
+--- a/Slim/Player/Song.pm	2026-12-20 23:01:27.379201753 +0100
++++ b/Slim/Player/Song.pm	2026-12-20 23:01:27.389334732 +0100
+@@ -46,7 +46,7 @@
+ 	_track _currentTrack _currentTrackHandler
+ 	streamUrl
+ 	owner
+-	_playlist _scanDone
++	_playlist _scanDone _entries
+ 
+ 	_pluginData wmaMetadataStream wmaMetaData scanData
+ );
+@@ -206,7 +206,10 @@
+ 	# Get the next good audio track
+ 	my $playlist = Slim::Schema->objectForUrl( {url => $self->_track()->url, playlist => 1} );
+ 	main::DEBUGLOG && $log->is_debug && $log->debug( "Getting next audio URL from playlist (after " . ($self->_currentTrack() ? $self->_currentTrack()->url : '') . ")" );
+-	my $track = $playlist->getNextEntry($self->_currentTrack() ? {after => $self->_currentTrack()} : undef);
++	my $track = $playlist->getNextEntry({
++		($self->_entries() ? (tracks => $self->_entries()) : ()),
++		($self->_currentTrack() ? (after => $self->_currentTrack()) : ()),
++	});
+ 	if ($track) {
+ 		$self->_currentTrack($track);
+ 		$self->_currentTrackHandler(Slim::Player::ProtocolHandlers->handlerForURL($track->url));
+diff -ru a/Slim/Schema/RemotePlaylist.pm b/Slim/Schema/RemotePlaylist.pm
+--- a/Slim/Schema/RemotePlaylist.pm	2026-12-20 23:01:27.379228374 +0100
++++ b/Slim/Schema/RemotePlaylist.pm	2026-12-20 23:01:27.389361019 +0100
+@@ -51,7 +51,8 @@
+ 		return;
+ 	}
+ 	
+-	for my $track ( $playlist->tracks ) {
++	# a Song brings the entries of its own scan, see Scanner::Remote::parsePlaylist
++	for my $track ( $args->{tracks} ? @{ delete $args->{tracks} } : $playlist->tracks ) {
+ 		my $type = $track->content_type;
+ 		
+ 		if ( main::DEBUGLOG && $log->is_debug ) {
+diff -ru a/Slim/Utils/Scanner/Remote.pm b/Slim/Utils/Scanner/Remote.pm
+--- a/Slim/Utils/Scanner/Remote.pm	2026-12-20 23:01:27.379246042 +0100
++++ b/Slim/Utils/Scanner/Remote.pm	2026-12-20 23:01:27.389481399 +0100
+@@ -1206,6 +1206,11 @@
+ 	# Link the found tracks with the playlist
+ 	$playlist->setTracks( \@results );
+ 
++	# The Song walks this scan's entries. Another player's scan of the same URL replaces the shared list.
++	if ( my $song = $args->{song} ) {
++		$song->_entries( \@results ) unless $song->_entries;
++	}
++
+ 	if ( main::INFOLOG && $log->is_info ) {
+ 		$log->info( 'Found ' . scalar( @results ) . ' items in playlist ' . $playlist->url );
+ 		main::DEBUGLOG && $log->debug( map { $_->url . "\n" } @results );
+@@ -1239,6 +1244,13 @@
+ 				if ( blessed($result) && $result->id != $entry->id ) {
+ 					main::DEBUGLOG && $log->is_debug && $log->debug('Scanned track changed, updating playlist');
+ 
++					# the Song may already be playing this entry, keep it in step
++					my $song = $args->{song};
++					if ( $song && $song->_currentTrack && $song->_currentTrack->id == $entry->id ) {
++						main::DEBUGLOG && $log->is_debug && $log->debug('fix47: moving Song to the new track');
++						$song->_currentTrack($result);
++					}
++
+ 					my $i = 0;
+ 					for my $e ( @results ) {
+ 						if ( $e->id == $entry->id ) {

@@ -49,7 +49,7 @@ public/9.2, same in 9.1:
 
 ### Possible fix
 
-When `parsePlaylist` replaces an entry that the Song is already playing, move the Song to the new track too. Something like this (not tested):
+When `parsePlaylist` replaces an entry that the Song is already playing, move the Song to the new track too. Like this:
 
 ```diff
 --- a/Slim/Utils/Scanner/Remote.pm
@@ -67,7 +67,16 @@ When `parsePlaylist` replaces an entry that the Song is already playing, move th
  					my $i = 0;
 ```
 
-The other way would be to remember the position in the playlist instead of the URL. That would also cover two players sharing one playlist (separate issue, I'll link it).
+### Tested
+
+| LMS | Case | before | after |
+|---|---|---|---|
+| 9.1.2 | local, ad redirected late | 10 of 10 stop | 0 of 10 |
+| 9.1.2 | TuneIn s6814 | 4 of 40 stop | 0 of 40 |
+| 9.1.2 | local, no redirect | 0 of 20 | 0 of 10 |
+| 9.2.0 (with the two-player fix too) | local, ad redirected late | 10 of 10 stop | 0 of 10 |
+
+Two players sharing one playlist stop for a related reason (separate issue, I'll link it). That fix goes on top of this one.
 
 ### Log
 
