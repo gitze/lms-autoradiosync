@@ -66,7 +66,7 @@ sub sysread {
 	$self->{pos} = $s->{base} if $self->{pos} < $s->{base};    # fell out of the buffer
 
 	if (!defined $self->{start}) {
-		# the first byte a player gets must start a frame (MP3 or ADTS): it is elapsed time 0
+		# the first byte a player gets must start a frame (MP3 or ADTS)
 		my $i = Plugins::AutoRadioSync::Align::frameStart(\$s->{buf}, $self->{pos} - $s->{base});
 		if (!defined $i) {
 			# 64 KB without two frames in a row: not MP3/ADTS after all
@@ -75,11 +75,16 @@ sub sysread {
 			return undef;
 		}
 		my $start = $s->{base} + $i;
-		my $sec   = $s->timeAt($start);
+		# its elapsed counts from the first frame its decoder can play: frames before it are lost unseen (MP3 bit reservoir)
+		my $lost = Plugins::AutoRadioSync::Align::lostFrames(\$s->{buf}, $i);
+		if (!defined $lost) { $! = EINTR; return undef }    # the frames after it are not here yet
+		my $played = $start;
+		$played += Plugins::AutoRadioSync::Align::frameLength(\$s->{buf}, $played - $s->{base}) for 1 .. $lost;
+		my $sec = $s->timeAt($played);
 		if (!defined $sec) { $! = EINTR; return undef }    # not indexed yet
 		$self->{pos} = $self->{start} = $start;
 		$self->{startSec} = $sec;
-		main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s first frame at %d (%.3f s)", $self->{client}->name, $start, $sec));
+		main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s first frame at %d, plays from %.3f s (%d frames lost)", $self->{client}->name, $start, $sec, $lost));
 		main::INFOLOG && defined $self->{joins} && Slim::Utils::Log::logger('plugin.autoradiosync')->info(sprintf("%s joins %s at %.3f s", $self->{client}->name, $s->{url}, $self->{joins}));
 	}
 
