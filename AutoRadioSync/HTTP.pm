@@ -109,7 +109,9 @@ sub share {
 	_entry($song, @core);
 }
 
-sub station { Plugins::AutoRadioSync::ProtocolHandler::stationUrl($_[0], $_[0]->streamUrl) }
+# the song's station as the relay keys it: Song::open hands the handler the track's URL. Its streamUrl can be what a
+# direct stream of it was redirected to (a load balancer's host, a token), kept for the next open (resume, restart)
+sub station { Plugins::AutoRadioSync::ProtocolHandler::stationUrl($_[0], $_[0]->currentTrack->url) }
 
 # other players play the song's station: from the relay, or alone as core plays it. A stream of $client
 # itself still open on the relay counts: one opened beside it stays there (C-3PO's probe, #27, #28);
