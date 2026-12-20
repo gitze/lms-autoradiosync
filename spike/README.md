@@ -27,7 +27,7 @@ Local test station that can drop out: `http://radio:8000/live.mp3` (MP3 128k, IC
 
 ### On ars-spike (home server)
 
-Long runs (soak, matrix) should not depend on the laptop staying awake. `ars-spike` is a Debian LXC with Docker on the home Proxmox (CT 122, 4 cores, 4 GB, `ssh ars-spike` as root). `remote.sh` copies this worktree to `ars-spike:/srv/spikes/$COMPOSE_PROJECT_NAME/` (without `.git`, `.lms-config*`, `out/`, `check-out/`), then runs the command in its `spike/` with `COMPOSE_PROJECT_NAME`, `LMS_PORT`, `CLI_PORT`, `LMS_TAG` and `LMS_CONFIG` as set locally. `COMPOSE_PROJECT_NAME` is required; give each spike its own name and ports, as above.
+Long runs (soak, matrix) should not depend on the laptop staying awake. `ars-spike` is a Debian LXC with Docker on the home Proxmox (CT 122, 8 cores, 4 GB, `ssh ars-spike` as root). A spike takes about 250 MB and one core under load, so up to four can run at once; check `ssh ars-spike docker ps` before starting one, and use local Docker only when four already run. `remote.sh` copies this worktree to `ars-spike:/srv/spikes/$COMPOSE_PROJECT_NAME/` (without `.git`, `.lms-config*`, `out/`, `check-out/`), then runs the command in its `spike/` with `COMPOSE_PROJECT_NAME`, `LMS_PORT`, `CLI_PORT`, `LMS_TAG` and `LMS_CONFIG` as set locally. `COMPOSE_PROJECT_NAME` is required; give each spike its own name and ports, as above.
 
 ```sh
 export COMPOSE_PROJECT_NAME=spike7 LMS_PORT=9007 CLI_PORT=9107
