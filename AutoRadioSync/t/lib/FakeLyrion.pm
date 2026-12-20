@@ -124,8 +124,9 @@ sub streamingSong    { $_[0]{streamingSong} }
 
 package FakeLyrion;
 
-# MP3 frame, 128 kbit/s, 44.1 kHz, no padding: 417 bytes; $n tags the payload
-sub frame { my $n = shift // 0; pack('C4', 0xFF, 0xFB, 0x90, 0x64) . chr($n % 256) x 413 }
+# MP3 frame, 128 kbit/s, 44.1 kHz, no padding: 417 bytes; $n tags it in byte 4 (the CRC, which nobody checks).
+# main_data_begin 0, so every frame decodes on its own (real stations: see t/relay.t, bit reservoir)
+sub frame { my $n = shift // 0; pack('C4', 0xFF, 0xFA, 0x90, 0x64) . chr($n % 256) x 2 . "\0" x 2 . chr($n % 256) x 409 }
 
 # deliver a notification such as ['playlist', 'pause', 0] (as core's dispatch names it) to matching subscribers
 sub notify {

@@ -62,8 +62,47 @@ subtest 'a new listener starts on a frame just ahead of where the others play' =
 	# p1 is at 2.0 s; with 0.3 s lead p2 starts at 2.3 s = byte 36800, inside
 	# frame 89 (417-byte frames from 1), so its first whole frame is frame 90
 	my $audio = FakeLyrion::drain(FakeLyrion::tune($url, $p2));
-	is substr($audio, 0, 4), pack('C4', 0xFF, 0xFB, 0x90, 0x64), 'starts with a frame header';
+	is substr($audio, 0, 4), pack('C4', 0xFF, 0xFA, 0x90, 0x64), 'starts with a frame header';
 	is ord substr($audio, 4, 1), 90, 'first frame is frame 90';
+};
+
+# 417-byte MP3 frames (128k, 44.1 kHz, stereo, no CRC): 381 bytes of main data after header and side info,
+# 1152 / 44100 s each, frame k from (k - 1) * 26.122 ms. A frame's main data begins main_data_begin bytes back
+# in the frames before it (bit reservoir); $mdb gives it per frame. Tag in byte 10. A second player joins
+# 0.3 s ahead of the first; it reports 1 s played. Returns its first frame and its position.
+my $reservoir = sub {
+	my ($name, $mdb) = @_;
+	my ($p1, $p2) = map { FakeLyrion::Client->new("$name$_") } 1, 2;
+	my $url = "http://radio.test/$name";
+	my $s1 = FakeLyrion::tune($url, $p1);
+	FakeLyrion::feed(FakeLyrion::station_http(),
+		join('', map { pack('C4n', 0xFF, 0xFB, 0x90, 0x64, $mdb->($_) << 7) . "\0" x 4 . chr($_) x 407 } 1 .. 200), 'icy-br' => 128);
+	FakeLyrion::drain($s1);
+	my $now = Time::HiRes::time();
+	$p1->{pp} = [$now, $now - 2.0, 2.0];
+	my $s2 = FakeLyrion::tune($url, $p2);
+	my $audio = FakeLyrion::drain($s2);
+	$now = Time::HiRes::time();    # a play point from after its stream started
+	$p2->{pp} = [$now, $now - 1.0, 1.0];
+	return (ord substr($audio, 10, 1), Plugins::AutoRadioSync::Plugin::position($s2));
+};
+
+# A decoder cannot decode the first frame it gets (its reservoir is missing), nor the next ones while their
+# reservoir reaches back before it; libmad drops them. Its elapsed starts at the first frame it plays.
+subtest 'an MP3 player that cannot decode its first frames: its position counts from the first frame it plays' => sub {
+	# frame 1 starts a fresh reservoir: the first player plays from 0 s, the second starts at 2.3 s on frame 90.
+	# Frame 91 begins 400 bytes back, more than frame 90 holds: it loses 90 and 91 and plays from frame 92.
+	my ($first, $pos) = $reservoir->('reservoir', sub { $_[0] == 1 ? 0 : $_[0] == 91 ? 400 : 20 });
+	is $first, 90, 'first frame is frame 90';
+	cmp_ok abs($pos - (91 * 1152 / 44100 + 1.0)), '<', 0.001, 'position: frame 92 + 1 s';
+};
+
+subtest 'an MP3 station where every join loses two frames' => sub {
+	# every frame begins 460 bytes back (the spike's test station): the first player plays from frame 3
+	# (52.2 ms), so it is at 2.052 s and the second starts on frame 92 (2.377 s) and plays from frame 94
+	my ($first, $pos) = $reservoir->('fullreservoir', sub { 460 });
+	is $first, 92, 'first frame is frame 92';
+	cmp_ok abs($pos - (93 * 1152 / 44100 + 1.0)), '<', 0.001, 'position: frame 94 + 1 s';
 };
 
 subtest 'a player with a start delay starts that much further ahead' => sub {

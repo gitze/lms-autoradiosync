@@ -52,6 +52,26 @@ sub frameStart {
 	return;
 }
 
+# frames a decoder loses when a stream starts with the frame at $i (undef: the buffer ends first).
+# Stations fill every MP3 frame's bit reservoir (main_data_begin > 0), so the first frame never decodes,
+# nor any frame whose main data begins before the first frame's (libmad: layer3.c, the reservoir grows by
+# each frame's main data space while frames fail). Its elapsed starts after them (#34). ADTS: none.
+sub lostFrames {
+	my ($bufref, $i) = @_;
+	my ($have, $lost) = (0, 0);
+	while (1) {
+		return if $i + 8 > length $$bufref;
+		my $len = frameLength($bufref, $i) or return $lost;    # no frame here: take it as it is
+		my ($b1, $b3) = unpack 'x C x C', substr($$bufref, $i, 4);
+		return $lost unless ($b1 & 0xFE) == 0xFA;    # ADTS frames stand alone
+		my $crc = $b1 & 1 ? 0 : 2;
+		return $lost if (unpack('n', substr($$bufref, $i + 4 + $crc, 2)) >> 7) <= $have;    # main_data_begin
+		$have += $len - 4 - $crc - (($b3 >> 6) == 3 ? 17 : 32);    # main data: after header, CRC, side info
+		$lost++;
+		$i += $len;
+	}
+}
+
 # station position in seconds of a player that started at station time $startSec
 sub position {
 	my ($startSec, $apparentStart, $now) = @_;
