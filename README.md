@@ -45,6 +45,19 @@ Updates show up in the same list. To turn the plugin off, untick it there and re
 
 **Manual install (for testing a development version):** copy the `AutoRadioSync` folder (without `t/`) into Lyrion's folder for manually installed plugins and restart Lyrion. For the Debian package that is `/var/lib/squeezeboxserver/Plugins/` (create it, owner `squeezeboxserver`); for the Docker image `/config/cache/Plugins/`. To remove it, delete the folder and restart.
 
+## Try a beta
+
+New versions go to a few testers first. To be one of them:
+
+1. In *Settings → Manage Plugins*, under *Additional Repositories*, add this URL and click *Save Settings*:
+   ```
+   https://raw.githubusercontent.com/gitze/lms-autoradiosync/main/repo-beta.xml
+   ```
+2. Lyrion offers the beta (a version like `1.1.0b1`) as an update of Auto Radio Sync within a day. Install it and restart Lyrion when asked.
+3. Tell how it goes in the [forum thread](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1847374-announce-autoradiosync-%E2%80%93-players-on-the-same-station-play-in-sync-without-grouping) or in an [issue](https://github.com/gitze/lms-autoradiosync/issues), with the version and your player types.
+
+When the beta becomes a normal release, Lyrion offers that as usual. To stop testing, remove the URL again: you keep the beta until the next normal release. To go back at once, also untick Auto Radio Sync, restart, tick it again and restart: Lyrion then installs the normal version.
+
 ## Settings
 
 *Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as keeping players in sync and the smallest correction. How long a player takes to start it learns from the player's joins; the player's start delay is only its first guess. The learnt times are kept per player in the plugin's preferences (`startup`, and `startupCold` for a start after 30 s or more without playing). To have a player learn afresh, set them to 0 with the CLI command `<player MAC> playerpref plugin.autoradiosync:startup 0` (and the same for `startupCold`).

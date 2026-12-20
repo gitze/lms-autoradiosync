@@ -16,9 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check that install.xml has the tag's version
+      - name: Check the tag and that install.xml has its version
         run: |
           VERSION=${GITHUB_REF_NAME#v}
+          if [[ $VERSION == *-* ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME has a hyphen. Lyrion ignores what follows it (1.1.0-b1 counts as 1.1.0, so testers never get 1.1.0). Write a beta as v1.1.0b1."
+            exit 1
+          fi
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$ ]] \
+            || { echo "::error::Tag $GITHUB_REF_NAME is neither vX.Y.Z nor a beta vX.Y.ZbN"; exit 1; }
+          # a beta goes to repo-beta.xml only, see DEVELOPER.md, Releasing
+          [[ $VERSION == *b* ]] && echo "BETA=1" >> "$GITHUB_ENV"
           grep -qF "<version>$VERSION</version>" AutoRadioSync/install.xml \
             || { echo "::error::install.xml version is not $VERSION (tag $GITHUB_REF_NAME)"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -30,10 +38,16 @@ jobs:
       - name: Create the GitHub release, or on a re-run reuse it
         run: |
           if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            # the CHANGELOG section "## <version> ..." up to the next "## "
-            awk -v v="$VERSION" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
-            # 0.x versions are betas
-            pre=; [[ $VERSION == 0.* ]] && pre=--prerelease
+            # the CHANGELOG section "## <version>" (a beta: "## Unreleased") up to the next "## "
+            section=$VERSION; [ -n "$BETA" ] && section=Unreleased
+            awk -v v="$section" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
+            grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no section ## $section"; exit 1; }
+            pre=
+            if [ -n "$BETA" ]; then
+              pre=--prerelease
+              { printf 'Test version. To try it: https://github.com/%s#try-a-beta\n' "$GITHUB_REPOSITORY"; cat notes.md; } > beta-notes.md
+              mv beta-notes.md notes.md
+            fi
             gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$VERSION" --notes-file notes.md $pre
           else
             # A rebuilt zip is never byte-equal (file times), so keep the attached
@@ -51,18 +65,33 @@ jobs:
           # the sha of the zip that is now attached to the release
           echo "SHA=$(sha1sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
-      - name: Point repo.xml on the default branch at the new zip
+      - name: Point repo.xml (a beta repo-beta.xml) on the default branch at the new zip
         run: |
           export URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ZIP"
           git fetch --depth=1 origin "$MAIN"
           git checkout -B "$MAIN" FETCH_HEAD
-          perl -0pi -e 's/(<plugin name="AutoRadioSync" version=")[^"]*/$1$ENV{VERSION}/;
-            s{<url>.*?</url>}{<url>$ENV{URL}</url>}; s{<sha>.*?</sha>}{<sha>$ENV{SHA}</sha>}' repo.xml
-          git diff --quiet repo.xml && exit 0
+          # is $1 at least $2, in Lyrion's order for X.Y.Z[bN] (1.1.0b1 < 1.1.0b2 < 1.1.0)
+          at_least() { perl -e 'sub k { my ($v, $b) = $_[0] =~ /^(\d+\.\d+\.\d+)(?:b(\d+))?$/ or die "bad version $_[0]\n";
+            [split(/\./, $v), $b // 1e9] } my ($x, $y) = map { k($_) } @ARGV;
+            for (0..3) { exit 0 if $x->[$_] > $y->[$_]; exit 1 if $x->[$_] < $y->[$_] } exit 0' "$1" "$2"; }
+          if [ -n "$BETA" ]; then
+            files=repo-beta.xml
+          else
+            files=repo.xml
+            # The beta feed gets the final release too, so a tester who added only the beta URL
+            # is not left on the beta; unless the feed already has a newer beta (a hotfix during a beta).
+            beta=$(sed -n 's/.*<plugin name="AutoRadioSync" version="\([^"]*\)".*/\1/p' repo-beta.xml)
+            at_least "$VERSION" "$beta" && files="repo.xml repo-beta.xml"
+          fi
+          for f in $files; do
+            perl -0pi -e 's/(<plugin name="AutoRadioSync" version=")[^"]*/$1$ENV{VERSION}/;
+              s{<url>.*?</url>}{<url>$ENV{URL}</url>}; s{<sha>.*?</sha>}{<sha>$ENV{SHA}</sha>}' "$f"
+          done
+          git diff --quiet $files && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "repo.xml: $VERSION" repo.xml
+          git commit -m "${files// / and }: $VERSION" $files
           git push origin "$MAIN" || {
-            echo "::error::Could not push repo.xml to $MAIN (branch protection or a newer commit on $MAIN). The release is done. Allow the push, then re-run this workflow; see DEVELOPER.md, Releasing."
+            echo "::error::Could not push $files to $MAIN (branch protection or a newer commit on $MAIN). The release is done. Allow the push, then re-run this workflow; see DEVELOPER.md, Releasing."
             exit 1
           }

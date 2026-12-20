@@ -25,6 +25,7 @@ spike/                  Docker setup that measures the real offset of two player
 DESIGN.md               architecture and decisions
 CHANGELOG.md            changes per version
 repo.xml                plugin repository file (written by the release workflow)
+repo-beta.xml           the same for testers, with betas (see Releasing)
 ```
 
 ## How Lyrion loads the plugin
@@ -75,7 +76,7 @@ Long or parallel spike runs go to the home server instead of the laptop: `spike/
 
 The workflow `.github/workflows/lyrion-versions.yml` runs it every Monday and on demand (Actions → Lyrion versions → Run workflow, optionally for one tag) for `latest`, the newest patch of each minor from `install.xml`'s `minVersion` on, and `dev`. Each tag's results are an artifact of the run. A failing released tag opens an issue "Checks fail on Lyrion <tag>" labelled `needs-triage`, or comments on the open one; a failing `dev` only fails the run.
 
-The plugin is offered up to Lyrion 9.x (`maxTarget="9.*"` in `repo.xml`, `maxVersion` in `install.xml`). When a Lyrion 10 appears and its checks pass, raise both and release.
+The plugin is offered up to Lyrion 9.x (`maxTarget="9.*"` in `repo.xml` and `repo-beta.xml`, `maxVersion` in `install.xml`). When a Lyrion 10 appears and its checks pass, raise all three and release.
 
 ## Lyrion source
 
@@ -89,14 +90,37 @@ The design was checked against the `public/9.0` branch of [LMS-Community/slimser
 
 ## Releasing
 
-1. Set the new version in `AutoRadioSync/install.xml` and add a section `## <version>` to `CHANGELOG.md`; commit both to `main`.
-2. Tag that commit `v<version>` (e.g. `v1.0.0`) and push the tag.
+A release goes to testers first as a beta, then to everyone (why and how long: [docs/beta-releases.md](docs/beta-releases.md)). Testers add `repo-beta.xml` as a repository; everyone else reads `repo.xml`.
 
-The workflow `.github/workflows/release.yml` then stops if `install.xml` has another version, zips `AutoRadioSync/` without `t/`, attaches the zip to a GitHub release (marked as a prerelease for 0.x versions) with the CHANGELOG section as notes, and sets version, url and sha in `repo.xml` on `main`. Lyrion installations that added the raw `repo.xml` as a repository offer the update.
+**Beta**
 
-If a run fails, fix the cause and re-run it (the failed run in the Actions tab, "Re-run jobs"). A re-run picks up an existing release: it keeps the attached zip if that holds the same files and replaces it otherwise, then commits `repo.xml` only if it changes, with the sha of the zip that is attached. A re-run after a complete run changes nothing. A re-run uses the workflow file of the tagged commit.
+1. Set the version in `AutoRadioSync/install.xml` to `<next version>b1`, e.g. `1.1.0b1`. The `b` and number follow the version directly: Lyrion reads `1.1.0-b1` as `1.1.0` and would never offer the final release to testers. The changes stay under `## Unreleased` in `CHANGELOG.md`. Commit to `main`.
+2. Tag that commit `v1.1.0b1` and push the tag.
+3. Post the call for testers in the forum thread (draft: `docs/upstream/forum-beta-call.md`), after the user's OK.
 
-The last step pushes `repo.xml` to `main` with the workflow's `GITHUB_TOKEN`. If a branch protection rule or ruleset on `main` blocks that push (for example by requiring pull requests or status checks), the run fails with "Could not push repo.xml to main". The release is then published, but `repo.xml` still offers the previous version. Allow the push for the run (for example by turning the rule off), re-run, and turn the rule back on. Or set version, url and sha in `repo.xml` by hand: the sha is `sha1sum` of the zip attached to the release. The same error also appears when someone pushed to `main` during the run; a plain re-run fixes that.
+A fix during the beta: the same steps with `b2`, `b3`, …
+
+**Final**
+
+1. Set the version in `install.xml` to `1.1.0` and rename `## Unreleased` in `CHANGELOG.md` to `## 1.1.0`. Commit to `main`.
+2. Tag that commit `v1.1.0` and push the tag.
+
+A hotfix for a broken release can skip the beta.
+
+**What the workflow does**
+
+`.github/workflows/release.yml` stops if the tag is neither `vX.Y.Z` nor `vX.Y.ZbN` (a hyphen gets its own error), if `install.xml` has another version, or if `CHANGELOG.md` has no such section (`## Unreleased` for a beta, `## X.Y.Z` for a final). It zips `AutoRadioSync/` without `t/` and attaches the zip to a GitHub release with that section as notes. A beta's release is marked as a pre-release and its notes start with a line pointing to the README's "Try a beta".
+
+Then it sets version, url and sha on `main`:
+
+- Beta: in `repo-beta.xml` only.
+- Final: in `repo.xml`, and in `repo-beta.xml` unless that already offers a newer beta (a hotfix during a beta). So testers who added only the beta URL get the final release too.
+
+Lyrion offers the update within a day to installations that read the changed file.
+
+If a run fails, fix the cause and re-run it (the failed run in the Actions tab, "Re-run jobs"). A re-run picks up an existing release: it keeps the attached zip if that holds the same files and replaces it otherwise, then commits `repo.xml` (or `repo-beta.xml`) only if it changes, with the sha of the zip that is attached. A re-run after a complete run changes nothing. A re-run uses the workflow file of the tagged commit.
+
+The last step pushes `repo.xml` or `repo-beta.xml` to `main` with the workflow's `GITHUB_TOKEN`. If a branch protection rule or ruleset on `main` blocks that push (for example by requiring pull requests or status checks), the run fails with "Could not push repo.xml to main" (or repo-beta.xml). The release is then published, but the file still offers the previous version. Allow the push for the run (for example by turning the rule off), re-run, and turn the rule back on. Or set version, url and sha in the file by hand: the sha is `sha1sum` of the zip attached to the release. The same error also appears when someone pushed to `main` during the run; a plain re-run fixes that.
 
 ## Issues and labels
 

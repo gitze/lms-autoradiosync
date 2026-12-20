@@ -1,6 +1,6 @@
 # Beta releases (#54)
 
-Concept only. Nothing is built yet; the user decides first.
+The user chose option A (2026-12-20). Built in `release.yml`; the steps are in DEVELOPER.md, Releasing.
 
 ## Problem
 
@@ -49,11 +49,11 @@ Version-number choice (applies to A, B, D): `1.1.0b1` (works), `1.1.0-beta1` (br
 
 Smallest change to what exists, nothing new for normal users. Lyrion's version order brings testers back onto the stable line by itself. Even a slip (a beta in `repo.xml`) heals itself: the final `1.1.0` sorts above `1.1.0b1`. D can come later on top of A if few testers manage the URL step.
 
-### What to build (after approval)
+### What was built
 
-- `release.yml`: a version with a letter (`[0-9]+\.[0-9]+\.[0-9]+(a|b|rc)[0-9]+`) is a beta. Beta: mark the GitHub release as a pre-release and update `repo-beta.xml` on `main`. Final: update `repo.xml` as now (and drop the `0.*` pre-release rule). Release notes for a beta come from the `## Unreleased` section of `CHANGELOG.md`.
+- `release.yml`: a tag `vX.Y.ZbN` is a beta; other forms, a hyphen above all, are rejected. Beta: the GitHub release is a pre-release, and only `repo-beta.xml` on `main` is updated. Final: `repo.xml` as before, and `repo-beta.xml` too unless it offers a newer beta. The release notes for a beta come from the `## Unreleased` section of `CHANGELOG.md`.
 - `repo-beta.xml`: a copy of `repo.xml` with `<title>AutoRadioSync (test versions)</title>` in `<details>`, plugin name `AutoRadioSync` unchanged (the merge works by name).
-- `DEVELOPER.md`, Releasing: the steps below. README: a short "Test versions" paragraph with the URL.
+- `DEVELOPER.md`, Releasing: the steps below. README: a section "Try a beta" with the URL.
 - Never add `repo-beta.xml` to `include.json`.
 
 ### Release steps
