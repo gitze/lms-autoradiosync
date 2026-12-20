@@ -90,7 +90,7 @@ sub _append {
 	$self->{total} += length $data;
 	$self->_index;
 
-	my $excess = length($self->{buf}) - KEEP_SECONDS * $self->_bps;
+	my $excess = int(length($self->{buf}) - KEEP_SECONDS * $self->_bps);    # whole bytes: base indexes the frame index
 	if ($excess > 0) {
 		substr($self->{buf}, 0, $excess, '');
 		$self->{base} += $excess;
