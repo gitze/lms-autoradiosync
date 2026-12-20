@@ -82,6 +82,21 @@ subtest 'a reference that fell behind the ring buffer is restarted, not followed
 	is_deeply $ref->{calls}, [['playlist', 'jump', 0]], 'the one behind the buffer rejoins it';
 };
 
+subtest 'a closed station is freed, also after the loop chose a reference' => sub {
+	# soak test (#12): Lyrion kept ~1 MB more after every stop/start, about one station's buffer
+	my ($ref, $p, $s1, $s2) = pair();
+	report($ref, 5.0);
+	report($p, 5.0 - $s2->{startSec});
+	Plugins::AutoRadioSync::Plugin::_tick();
+	ok $s1->{station}{ref}, 'the loop chose a reference';
+	Scalar::Util::weaken(my $station = $s1->{station});
+	$_->close for $s1, $s2;
+	$station->close;
+	undef $_ for $s1, $s2;
+	@FakeLyrion::http = ();    # Lyrion drops a disconnected request; the fake keeps them all
+	ok !defined $station, 'nothing holds the station any more';
+};
+
 subtest 'a paused player is left alone' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
