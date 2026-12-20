@@ -476,7 +476,19 @@ The start miss itself (spike −412 … +42 ms; home Echos and piCorePlayer −1
 | spike2 stop 10 s / play (a join) | −15 (left alone), −75, −39 ms | 9.0–9.4 s after play | a skip |
 | station stalls 4 or 10 s | none in 4 of 6; when both players ran dry (2.6 or 5.0 s silent on both): −0.86 s / +180 ms | 9.5–10.2 s after the station came back | a skip or pause |
 
-A pause correction is silence of its own length (`gaps.py`: 50–180 ms for pauses of 47–180 ms). Since #52 a rejoin after pause/play, stop/play or a restart is corrected like a join, after about 3 s. Offsets over 1 s still wait for 15 readings: #53.
+A pause correction is silence of its own length (`gaps.py`: 50–180 ms for pauses of 47–180 ms). Since #52 a rejoin after pause/play, stop/play or a restart is corrected like a join, after about 3 s.
+
+**Offsets over 1 s after 4 readings (#53).** The readings after a stall agree from the first one on; the 15 readings were a rule from the bursts of wrong readings in #7, which were the spike's own audio chain (#33). Since #53 the loop acts once the last 4 readings agree within 30 ms; one wrong reading (squeezelite's elapsed running on through the stall and jumping back) breaks the agreement. Same `resync.sh`, 40 min, local Docker (ars-spike was busy), Lyrion 9.1.1, plugin at 34022ba, 3 rounds each:
+
+| Event | Offset | Fixed after the event, before | #53 | Afterwards |
+|---|---|---|---|---|
+| spike2 stalls 1.2 s | −0.83 … −0.86 s | 6.4–6.9 s | 6.8–7.3 s | one skip (round 1: spike1 paused instead, spike2 was the reference) |
+| spike2 stalls 2.5 s | −2.25 … −2.30 s | 18.0–18.6 s | 7.4–7.7 s | one skip, nothing more for 90 s |
+| spike2 stalls 12 s | −11.7 … −11.8 s | 27.3–27.9 s | 15.8–16.9 s: restart | round 1 a 23 ms pause 3 s later (the restarted player's start miss, as a joiner), rounds 2–3 nothing |
+| station stalls 4 s | +139 ms (1 of 3), else none | 9.5–10.2 s after it came back (4 or 10 s, 2 of 6) | 6.8 s after it came back | a pause |
+| station stalls 10 s | +29, −81, −83 ms | as above | 3.4–4.0 s after it came back | a pause or skip |
+
+21 corrections in 40 min, none undone by a later one. The station stalls left no offset over 1 s this time, so they did not exercise the new rule. `gaps.py` left no output in this run (it works on its own; not chased), so there are no gap figures.
 
 **Core's sync tools.** Lyrion's `checkSync` (`StreamingController::_CheckSync`) uses the same two corrections (`pauseForInterval`, `skipAhead`), on each player's raw last play point once a second (the 8-point mean of `Player::publishPlayPoint` is only for players without accurate play points: SB1, SliMP3, SoftSqueeze). It takes the player furthest ahead as the reference and skips the others forward, from `minSyncAdjust` (default 30 ms) on; it pauses only when the reference cannot skip (SB1, SliMP3). The group follows its fastest clock, and a slower one falls up to 30 ms behind between skips. There is no rate adjustment in slimproto or squeezelite. The one tool that fits is the timed start of a sync group (`startAt`, `strm u`): #51.
 
