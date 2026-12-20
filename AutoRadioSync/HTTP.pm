@@ -23,18 +23,34 @@ sub supported {
 	return 1;
 }
 
+# why the relay does not take this stream, or undef if it does
+sub whyNot {
+	my ($client, $song) = @_;
+	return 'no song' unless $song;
+	return 'player not supported (' . ($client && ($client->modelName || $client->model) || '?') . ')' unless supported($client);
+	return 'player excluded' if $prefs->client($client)->get('exclude');    # opted out on its player settings page
+	return 'player in a sync group' if $client->isSynced(1);    # user-made sync groups sync themselves
+	return 'not live (duration ' . $song->duration . ')' if $song->duration;
+	# the frame formats Align knows, asked as Song::open asks: a plugin may say otherwise, and a playlist's
+	# next stream is not scanned, so only core's contentType knows it from the URL (#39)
+	my $h = $song->currentTrackHandler;
+	my $format = ($h && $h->can('formatOverride') ? $h->formatOverride($song) : Slim::Music::Info::contentType($song->currentTrack)) || '';
+	return "format '$format'" unless $format =~ /^(?:mp3|aac)$/;
+	return 'not http(s)' unless ($song->streamUrl || '') =~ m{^https?://}i;
+	return 'a playlist' if Slim::Music::Info::isPlaylist($song->streamUrl);    # e.g. HLS, which a plugin hands to PlayHLS
+	my $station = Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl);
+	return "$station failed in the relay recently" if Plugins::AutoRadioSync::Plugin::failed($station);
+	return;
+}
+
 sub relays {
 	my ($client, $song) = @_;
-	return 0 unless $song && supported($client);
-	return 0 if $prefs->client($client)->get('exclude');    # opted out on its player settings page
-	return 0 if $client->isSynced(1);    # user-made sync groups sync themselves
-	return 0 if $song->duration;         # not live
-	# the frame formats Align knows; a plugin may say otherwise (as Song::open asks it)
-	my $h = $song->currentTrackHandler;
-	return 0 unless (($h && $h->can('formatOverride') ? $h->formatOverride($song) : $song->currentTrack->content_type) || '') =~ /^(?:mp3|aac)$/;
-	return 0 unless ($song->streamUrl || '') =~ m{^https?://}i;
-	return 0 if Slim::Music::Info::isPlaylist($song->streamUrl);    # e.g. HLS, which a plugin hands to PlayHLS
-	return !Plugins::AutoRadioSync::Plugin::failed(Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl));
+	my $why = whyNot($client, $song);
+	my $log = Slim::Utils::Log::logger('plugin.autoradiosync');
+	my $what = ($client ? $client->name : '?') . ': ' . ($song ? $song->streamUrl : '?');
+	if ($why) { main::INFOLOG && $log->info("$what not relayed: $why") }
+	else      { main::DEBUGLOG && $log->is_debug && $log->debug("$what relayed") }
+	return !$why;
 }
 
 sub canDirectStreamSong {
