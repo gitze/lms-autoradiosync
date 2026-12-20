@@ -90,7 +90,7 @@ sub _append {
 	$self->{total} += length $data;
 	$self->_index;
 
-	my $excess = length($self->{buf}) - KEEP_SECONDS * $self->{bps};
+	my $excess = length($self->{buf}) - KEEP_SECONDS * $self->_bps;
 	if ($excess > 0) {
 		substr($self->{buf}, 0, $excess, '');
 		$self->{base} += $excess;
@@ -143,13 +143,16 @@ sub byteAt {
 	return $self->{fb}[$lo];
 }
 
-# bitrate measured over the buffer (the announced one can be wrong)
-sub kbps {
+# bytes per second measured over the buffer (the announced bitrate can be wrong or missing);
+# the announced one (or 128 kbit/s) until the frame index spans a second
+sub _bps {
 	my $self = shift;
 	my ($fb, $ft) = @$self{qw(fb ft)};
-	return $self->{bps} * 8 / 1000 unless @$ft > 1 && $ft->[-1] - $ft->[0] > 1;
-	return int(($fb->[-1] - $fb->[0]) * 8 / ($ft->[-1] - $ft->[0]) / 1000 + 0.5);
+	return $self->{bps} unless @$ft > 1 && $ft->[-1] - $ft->[0] > 1;
+	return ($fb->[-1] - $fb->[0]) / ($ft->[-1] - $ft->[0]);
 }
+
+sub kbps { int($_[0]->_bps * 8 / 1000 + 0.5) }
 
 # station time at the live edge
 sub liveTime { $_[0]->{t} }
