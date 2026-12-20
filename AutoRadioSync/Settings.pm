@@ -26,30 +26,41 @@ sub handler {
 	}
 	$params->{players} = [ map { { id => $_->id, name => $_->name, sync => $prefs->client($_)->get('exclude') ? 0 : 1 } } @players ];
 
+	# players alone on a station play it as core does (#50), shown as direct stream
+	my %alone = Plugins::AutoRadioSync::HTTP::alone();
+	my %relayed = map { $_->{url} => $_ } Plugins::AutoRadioSync::Station->all;
 	$params->{stations} = [
 		sort { $a->{url} cmp $b->{url} }
 		map {
-			my $s = $_;
+			my $s = $relayed{$_} || {};
 			{
-				url     => $s->{url},
-				title   => $s->{title},
-				kbps    => $s->kbps,
+				url     => $_,
+				title   => $s->{title} // stationName(@{ $alone{$_} || [] }),
+				kbps    => $s->{url} && $s->kbps,
 				players => [
 					sort { $a->{name} cmp $b->{name} }
+					(map { { name => $_->name, direct => 1 } } @{ $alone{$_} || [] }),
 					map {
 						{
 							name        => $_->{client}->name,
+							state       => state($_->{client}),
 							ref         => ($s->{ref} && $s->{ref} == $_) ? 1 : 0,
 							offset      => defined $_->{offset} ? sprintf('%.0f', $_->{offset} * 1000) + 0 : undef,
 							corrections => $_->{corrections} || 0,
 						}
-					} values %{ $s->{listeners} }
+					} values %{ $s->{listeners} || {} }
 				],
 			}
-		} Plugins::AutoRadioSync::Station->all
+		} keys %{ { %relayed, %alone } }
 	];
 
 	return $class->SUPER::handler($client, $params);
 }
+
+# Lyrion pauses a player it switches off and closes its radio stream only once its buffer is full: no position till then
+sub state { my $c = shift; !$c->power ? 'off' : !$c->isPlaying ? 'paused' : undef }
+
+# the station's name as Lyrion shows it for a player's stream (its status: remote_title): the entry the user chose
+sub stationName { my $song = $_[0] && $_[0]->streamingSong; my $track = $song && $song->track; $track && $track->title }
 
 1;

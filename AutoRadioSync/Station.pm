@@ -14,6 +14,7 @@ use Plugins::AutoRadioSync::Icy;
 use constant KEEP_SECONDS => 60;
 use constant CLOSE_AFTER  => 30;
 use constant RETRY_AFTER  => 10;    # a station that ran at least this long is retried by core when it drops
+use constant ALONE_AFTER  => 3;     # a player left alone on it plays it as core does from then on (#50); a restart reopens at once
 
 my $log = logger('plugin.autoradiosync');
 
@@ -162,6 +163,16 @@ sub release {
 	my ($self, $clientId) = @_;
 	delete $self->{listeners}{$clientId};
 	Slim::Utils::Timers::setTimer($self, Time::HiRes::time() + CLOSE_AFTER, \&_close) unless %{ $self->{listeners} };
+	Slim::Utils::Timers::setTimer($self, Time::HiRes::time() + ALONE_AFTER, \&_alone) if keys %{ $self->{listeners} } == 1;
+}
+
+# the one player left restarts and gets the station as core gives it (HTTP::whyNot); not a paused one: the restart would play it
+sub _alone {
+	my $self = shift;
+	my @l = grep { $_ } values %{ $self->{listeners} };
+	return if $self->{closed} || @l != 1 || !$l[0]->{client}->isPlaying;
+	main::INFOLOG && $log->info($l[0]->{client}->name . " is alone on $self->{url}: playing it as core does");
+	Plugins::AutoRadioSync::Plugin::restart($l[0]->{client});
 }
 
 sub close { $_[0]->_close }
@@ -172,6 +183,7 @@ sub _close {
 	main::INFOLOG && $log->info("close station $self->{url}");
 	$self->{closed} = 1;
 	Slim::Utils::Timers::killTimers($self, \&_close);
+	Slim::Utils::Timers::killTimers($self, \&_alone);
 	$self->{http}->disconnect if $self->{http};
 	delete $self->{http};
 	delete $self->{ref};    # a listener, which holds the station: the cycle would keep its buffer forever

@@ -6,12 +6,13 @@
 			<tr><th>[% "PLUGIN_AUTORADIOSYNC_STATION" | string %]</th><th>URL</th><th>[% "PLUGIN_AUTORADIOSYNC_PLAYERS" | string %]</th></tr>
 			[% FOREACH s = stations %]
 			<tr>
-				<td>[% s.title | html %] ([% s.kbps %] kbit/s)</td>
+				<td>[% s.title | html %][% IF s.kbps %] ([% s.kbps %] kbit/s)[% END %]</td>
 				<td>[% s.url | html %]</td>
 				<td>[% IF s.players.size %][% FOREACH p = s.players %]
 					<div>[% p.name | html %]:
+					[% IF p.direct %][% "PLUGIN_AUTORADIOSYNC_DIRECT" | string %][% ELSIF p.state == 'off' %][% "PLUGIN_AUTORADIOSYNC_OFF" | string %][% ELSIF p.state == 'paused' %][% "PLUGIN_AUTORADIOSYNC_PAUSED" | string %][% ELSE %]
 					[% IF p.ref %][% "PLUGIN_AUTORADIOSYNC_REFERENCE" | string %][% ELSIF p.offset.defined %][% IF p.offset > 0 %]+[% END %][% p.offset %] ms[% ELSE %][% "PLUGIN_AUTORADIOSYNC_MEASURING" | string %][% END %]
-					([% "PLUGIN_AUTORADIOSYNC_CORRECTIONS" | string %]: [% p.corrections %])</div>
+					([% "PLUGIN_AUTORADIOSYNC_CORRECTIONS" | string %]: [% p.corrections %])[% END %]</div>
 				[% END %][% ELSE %][% "PLUGIN_AUTORADIOSYNC_CLOSING" | string %][% END %]</td>
 			</tr>
 			[% END %]

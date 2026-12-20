@@ -11,6 +11,10 @@ use Slim::Utils::Prefs;
 
 my $prefs = preferences('plugin.autoradiosync');
 
+use constant ALONE => 'alone on the station';    # played as core plays it: direct or through core's proxy (#50)
+
+my %solo;    # station => { client id => client }: players alone on it, as core plays them
+
 # players that take strm p/a/u like a Squeezebox; bridges report model squeezelite too, only their model name tells
 my %native = map { $_ => 1 } qw(squeezebox2 squeezebox3 transporter receiver boom baby fab4 squeezelite squeezeplay);
 
@@ -40,6 +44,7 @@ sub whyNot {
 	return 'a playlist' if Slim::Music::Info::isPlaylist($song->streamUrl);    # e.g. HLS, which a plugin hands to PlayHLS
 	my $station = Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl);
 	return "$station failed in the relay recently" if Plugins::AutoRadioSync::Plugin::failed($station);
+	return ALONE unless listened($song, $client);
 	return;
 }
 
@@ -47,6 +52,8 @@ sub relays {
 	my ($client, $song) = @_;
 	my $why = whyNot($client, $song);
 	my $log = Slim::Utils::Log::logger('plugin.autoradiosync');
+	if    ($client && ($why || '') eq ALONE) { $solo{ station($song) }{ $client->id } = $client }
+	elsif ($client && !$why) { delete(($solo{ station($song) } || {})->{ $client->id }) }    # on the relay now
 	my $what = ($client ? $client->name : '?') . ': ' . ($song ? $song->streamUrl : '?');
 	if ($why) { main::INFOLOG && $log->info("$what not relayed: $why") }
 	else      { main::DEBUGLOG && $log->is_debug && $log->debug("$what relayed") }
@@ -64,7 +71,15 @@ sub canDirectStreamSong {
 sub relayed {
 	my $args = shift;
 	return unless relays($args->{client}, $args->{song});
-	return Plugins::AutoRadioSync::ProtocolHandler->new($args);
+	my $stream = Plugins::AutoRadioSync::ProtocolHandler->new($args);
+	# the players that had the station to themselves join the newcomer; a paused one when it plays again (Plugin::_onResume)
+	for my $c (solos($stream->{station}{url}, $args->{client})) {
+		next unless $c->isPlaying;
+		delete $solo{ $stream->{station}{url} }{ $c->id };
+		main::INFOLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->info($c->name . ' joins ' . $args->{client}->name . ' on the relay');
+		Plugins::AutoRadioSync::Plugin::restart($c);
+	}
+	return $stream;
 }
 
 sub new { my ($class, $args) = @_; relayed($args) || $class->SUPER::new($args) }
@@ -81,25 +96,48 @@ sub getNextTrack {
 sub share {
 	my $song   = shift;
 	my $client = $song->master;
-	return if ($song->isPlaylist || 0) != 1 || whyNot($client, $song) || listened($song, $client);
+	return if ($song->isPlaylist || 0) != 1 || (whyNot($client, $song) // '') ne ALONE;    # alone: maybe not on another entry
 	my $playlist = Slim::Schema->objectForUrl({ url => $song->_track->url, playlist => 1 }) or return;
 	my @core = ($song->_currentTrack, $song->_currentTrackHandler, $song->streamUrl);
 	for my $track ($playlist->tracks) {
 		next if $track == $core[0];
 		_entry($song, $track, Slim::Player::ProtocolHandlers->handlerForURL($track->url), $track->url);
-		next if whyNot($client, $song) || !listened($song, $client);
+		next if whyNot($client, $song);
 		main::INFOLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->info($client->name . ': plays ' . $track->url . ' of the playlist, as others do');
 		return;
 	}
 	_entry($song, @core);
 }
 
-# other players get the song's stream from the relay
+sub station { Plugins::AutoRadioSync::ProtocolHandler::stationUrl($_[0], $_[0]->streamUrl) }
+
+# other players play the song's station: from the relay, or alone as core plays it. A stream of $client
+# itself still open on the relay counts: one opened beside it stays there (C-3PO's probe, #27, #28);
+# core closes a player's stream before it opens the next (StreamingController::_Stream)
 sub listened {
 	my ($song, $client) = @_;
-	my $s = Plugins::AutoRadioSync::Station->find(Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl));
-	return $s && !$s->{closed} && grep { $_ ne $client->id && $s->{listeners}{$_} } keys %{ $s->{listeners} };
+	my $s = Plugins::AutoRadioSync::Station->find(station($song));
+	return 1 if $s && !$s->{closed} && grep { $_ } values %{ $s->{listeners} };
+	return scalar solos(station($song), $client);
 }
+
+# stations that players play alone, as core does: station => [players]
+sub alone { map { my @c = solos($_); @c ? ($_ => \@c) : () } keys %solo }
+
+# the players other than $client (if any) alone on $station; one that stopped or plays something else is not any more
+sub solos {
+	my ($station, $client) = @_;
+	my $on = $solo{$station} or return;
+	for my $c (values %$on) {
+		my $song = $c->streamingSong;
+		delete $on->{ $c->id } if $c->isStopped || !$song || station($song) ne $station;
+	}
+	delete $solo{$station} unless %$on;
+	return grep { !$client || $_->id ne $client->id } values %$on;
+}
+
+# $client plays $station as core does, as it did when it was alone there
+sub solo { my ($station, $client) = @_; solos($station, $client); exists(($solo{$station} || {})->{ $client->id }) }
 
 # as Song::_getNextPlaylistTrack sets an entry
 sub _entry { my $song = shift; $song->_currentTrack($_[0]); $song->_currentTrackHandler($_[1]); $song->streamUrl($_[2]) }

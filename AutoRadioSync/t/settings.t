@@ -9,6 +9,7 @@ use FakeLyrion;
 
 my $root = "$FindBin::Bin/..";
 unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
+require Plugins::AutoRadioSync::Plugin;    # loads the relay, as in Lyrion
 require Plugins::AutoRadioSync::Settings;
 require Plugins::AutoRadioSync::PlayerSettings;
 
@@ -18,6 +19,8 @@ my $group  = FakeLyrion::Client->new('wohnraum');  @$group{qw(model modelName)} 
 my $airplay = FakeLyrion::Client->new('denon');   $airplay->{modelName} = 'RaopBridge';
 my $cast   = FakeLyrion::Client->new('xander');    $cast->{modelName}   = 'CastBridge';
 @Slim::Player::Client::clients = ($office, $group, $kitchen, $airplay, $cast);
+
+is $S->name, 'PLUGIN_AUTORADIOSYNC', 'the page keeps its name (Lyrion lists it by name; a helper of that name broke the plugin start)';
 
 subtest 'every player is listed, in sync by default' => sub {
 	my $p = $S->handler(undef, {});
@@ -44,6 +47,29 @@ subtest 'group players and UPnP/Cast bridges are not offered: the relay never pl
 	$S->handler(undef, { saveSettings => 1, sync_kitchen => 1, sync_office => 1, sync_denon => 1 });
 	ok !exists $FakeLyrion::prefs{wohnraum}{exclude}, 'no pref written for the group player';
 	ok !exists $FakeLyrion::prefs{xander}{exclude}, 'none for the Cast bridge';
+};
+
+# a player alone on a station plays it as core does (#50): the page still shows it there
+subtest 'a player alone on a station: listed with its station as direct stream' => sub {
+	my $song = $kitchen->{streamingSong} = FakeLyrion::Song->new(url => 'http://radio.test/alone', title => 'SWR3');
+	Plugins::AutoRadioSync::HTTP->canDirectStreamSong($kitchen, $song);
+	my ($s) = grep { $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} };
+	is_deeply $s->{players}, [ { name => 'kitchen', direct => 1 } ], 'kitchen, direct stream';
+	is $s->{title}, 'SWR3', 'the station named as Lyrion names it for the player';
+	$kitchen->{stopped} = 1;
+	ok !grep({ $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} }), 'gone once it stops';
+};
+
+# Lyrion pauses a player it switches off, and closes a radio stream only once the paused player's buffer is full
+# (StreamingController, bug 7620): until then it is still on the station, without a position to show
+subtest 'a paused or switched-off player on the relay: shown as such, not as measuring' => sub {
+	my $url = 'http://radio.test/paused';
+	my ($on, $paused, $off) = map { FakeLyrion::Client->new($_) } qw(on paused off);
+	my @held = map { FakeLyrion::tune($url, $_) } $on, $paused, $off;
+	$paused->{paused} = 1;
+	@$off{qw(paused power)} = (1, 0);
+	my ($s) = grep { $_->{url} eq $url } @{ $S->handler(undef, {})->{stations} };
+	is_deeply { map { $_->{name} => $_->{state} } @{ $s->{players} } }, { on => undef, paused => 'paused', off => 'off' }, 'paused, off';
 };
 
 subtest 'the player settings page shows only for players the relay supports' => sub {

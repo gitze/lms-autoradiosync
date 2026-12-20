@@ -11,8 +11,8 @@ PLUGIN_AUTORADIOSYNC_GROUPS
 	EN	Active station groups
 
 PLUGIN_AUTORADIOSYNC_GROUPS_DESC
-	DE	Sender, die das Plugin gerade weiterleitet, und die Player, die sie synchron hören. Pro Player steht der gemittelte Versatz zum Referenz-Player (+ = voraus, − = hinterher) und wie oft er seit dem Einstieg korrigiert wurde. Die Liste aktualisiert sich alle 10 Sekunden.
-	EN	Stations the plugin is relaying right now and the players listening to them in sync. Each player shows its averaged offset from the reference player (+ ahead, − behind) and how often it was corrected since it joined. The list refreshes every 10 seconds.
+	DE	Sender, die das Plugin gerade weiterleitet, und die Player, die sie synchron hören. Pro Player steht der gemittelte Versatz zum Referenz-Player (+ = voraus, − = hinterher) und wie oft er seit dem Einstieg korrigiert wurde. Ein Player allein auf einem Sender spielt ihn als Direkt-Stream wie ohne Plugin, bis ein zweiter dazukommt. Die Liste aktualisiert sich alle 10 Sekunden.
+	EN	Stations the plugin is relaying right now and the players listening to them in sync. Each player shows its averaged offset from the reference player (+ ahead, − behind) and how often it was corrected since it joined. A player alone on a station plays it as a direct stream, as without the plugin, until a second one tunes in. The list refreshes every 10 seconds.
 
 PLUGIN_AUTORADIOSYNC_STATION
 	DE	Sender
@@ -45,6 +45,18 @@ PLUGIN_AUTORADIOSYNC_SYNC_PLAYERS
 PLUGIN_AUTORADIOSYNC_SYNC_PLAYERS_DESC
 	DE	Angehakte Player spielen Radio über AutoRadioSync und laufen synchron mit anderen Playern auf demselben Sender. Ohne Haken spielt ein Player Radio direkt, wie ohne Plugin. Die Änderung gilt ab dem nächsten Senderstart.
 	EN	Ticked players play radio through AutoRadioSync and stay in sync with other players on the same station. Unticked players play radio directly, as without the plugin. A change takes effect the next time a station starts.
+
+PLUGIN_AUTORADIOSYNC_DIRECT
+	DE	Direkt-Stream
+	EN	direct stream
+
+PLUGIN_AUTORADIOSYNC_PAUSED
+	DE	pausiert
+	EN	paused
+
+PLUGIN_AUTORADIOSYNC_OFF
+	DE	ausgeschaltet
+	EN	off
 
 PLUGIN_AUTORADIOSYNC_REFERENCE
 	DE	Referenz

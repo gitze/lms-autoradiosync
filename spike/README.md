@@ -411,6 +411,22 @@ With the fix: 150 plays (play loop), then, rebased on #48, 100 plays and 30 rand
 
 Starting both players on `preroll.m3u` at the same moment stops one of them for good after its ad in almost every try (29 of 30). The same happens with both excluded from the relay (8 of 8): core gives both players one playlist track, and the second scan replaces the entries the first player still plays from. That is core's behaviour, not the plugin's.
 
+## A player alone, then a second one (#50, 2026-12-20)
+
+Since #50 a player alone on a station plays it as core does (here: direct, squeezelite fetches it itself). A second player on the station gets the relay, and the first one is restarted once onto it; when the second one stops, the first is restarted after 3 s and plays as core does again. `handover.sh <tag> [rounds]` runs this on the test station, and `players/handover.py` measures spike1 at each restart: the station's noise loop follows the wall clock, so locating 1 s windows of spike1's audio in the decoded loop gives its delay behind the station before and after the gap.
+
+squeezelite, 5 rounds (`handover.sh squeezelite 5`, Lyrion 9.1.1, plugin at 7178653):
+
+| | gap (silent) | delay after − before | station audio skipped | offset spike1/spike2 after |
+|---|---|---|---|---|
+| hand-over (spike2 tunes in) | 1.25–1.35 s | +0.17 … +0.32 s | 0.93–1.08 s | −12 … +11 ms |
+| back to core (spike2 stops) | 1.02–1.25 s | −0.09 … −0.17 s | 1.19–1.36 s | – |
+
+- Nothing is heard twice: the gap is longer than the change in delay, so the player skips about a second of the station each time.
+- On the relay spike1 plays only 0.2–0.3 s later than directly: the test station sends a 2 s burst, and squeezelite plays a direct stream once it holds its buffer threshold. A station with a larger burst puts a direct player closer to live, and the hand-over then skips less and the switch back more.
+- Real players (LXC 108, SRF 3 MP3, piCorePlayer `5-Schlafzimmer` restarted, TECHO5 `4-LineEcho` the newcomer): 1.5 s silent each way (from its play time sampled every 0.1 s; no audio capture there, so no skip figure), −13 ms after the hand-over. After a server restart the 9 house players came back on Swiss Classic: the first played alone, the second took it over to the relay.
+- Option B of #50 (fetch the station while a player is alone, so the hand-over can place it near the bytes it was playing) would only shrink the skip. The gap is the restart itself, so B does not look needed.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

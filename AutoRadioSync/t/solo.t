@@ -1,0 +1,177 @@
+#!/usr/bin/perl
+# A player alone on a station plays it as core does; the relay takes over when a second one comes,
+# and lets go again when only one is left (#50).
+use strict;
+use warnings;
+use Test::More;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use FakeLyrion;
+
+my $root = "$FindBin::Bin/..";
+unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
+require Plugins::AutoRadioSync::Plugin;
+Plugins::AutoRadioSync::Plugin->initPlugin;
+
+my $H     = 'Plugins::AutoRadioSync::HTTP';
+my $RELAY = 'Plugins::AutoRadioSync::ProtocolHandler';
+my $n     = 0;
+my @held;    # core holds the streams it plays
+
+sub player { FakeLyrion::Client->new("p" . ++$n) }
+sub station { 'http://radio.test/solo' . ++$n }
+
+# core's _Stream: the song is the player's streaming song, then Song::open asks the handler
+sub play {
+	my ($client, $url, %song) = @_;
+	my $song = $client->{streamingSong} = FakeLyrion::Song->new(url => $url, client => $client, %song);
+	delete $client->{stopped};
+	return 'direct' if $H->canDirectStreamSong($client, $song);
+	my $s = $H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
+	return 'core' unless ref $s && $s->isa($RELAY);
+	push @held, $s;
+	return $s;
+}
+
+# core's restart of a player: it plays its song again (the old stream closes first, StreamingController::_Stream)
+sub replay {
+	my ($client, $old) = @_;
+	$client->{calls} = [];
+	$old->close if ref $old;
+	return play($client, $client->{streamingSong}->streamUrl);
+}
+
+subtest 'a player alone on a station: as core' => sub {
+	my $a = player();
+	is play($a, station()), 'direct', 'direct stream';
+	my $b = player();
+	no warnings 'redefine';
+	local *Slim::Player::Protocols::HTTP::canDirectStreamSong = sub { 0 };
+	is play($b, station()), 'core', 'core\'s proxy where it does not stream directly';
+	is_deeply [@{$a->{calls}}, @{$b->{calls}}], [], 'nobody restarted';
+};
+
+subtest 'a second player on the station: relayed, and the first one restarted once to join it' => sub {
+	my $url = station();
+	my ($a, $b, $c) = (player(), player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	isa_ok $sb, $RELAY, 'the newcomer';
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'the first player is restarted';
+	is_deeply $b->{calls}, [], 'the newcomer is not';
+	my $sa = replay($a);
+	isa_ok $sa, $RELAY, 'the first player on its restart';
+	is $sa->{station}, $sb->{station}, '... on the same station';
+	is_deeply [@{$a->{calls}}, @{$b->{calls}}], [], 'no more restarts';
+	isa_ok play($c, $url), $RELAY, 'a third player';
+	is_deeply [@{$a->{calls}}, @{$b->{calls}}], [], '... restarts nobody';
+};
+
+subtest 'the second player leaves: the first one goes back to core' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	my $sa = replay($a);
+	$b->{stopped} = 1; $sb->close;
+	is_deeply $a->{calls}, [], 'not at once: a restart of the other one closes its stream too';
+	FakeLyrion::fire($sa->{station});
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'then the one left is restarted';
+	is replay($a, $sa), 'direct', '... and plays the station as core does';
+	is_deeply $a->{calls}, [], 'once';
+};
+
+subtest 'the other player restarts (a correction): nobody goes back to core' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	my $sa = replay($a);
+	isa_ok replay($b, $sb), $RELAY, 'the restarted one';
+	FakeLyrion::fire($sa->{station});
+	is_deeply $a->{calls}, [], 'the other one stays';
+};
+
+subtest 'the one left is paused: not restarted (that would play it)' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	my $sa = replay($a);
+	$a->{paused} = 1;
+	$sb->close;
+	FakeLyrion::fire($sa->{station});
+	is_deeply $a->{calls}, [], 'left alone';
+};
+
+subtest 'a first player that stopped or changed station is not on it any more' => sub {
+	my $url = station();
+	my ($a, $b, $c) = (player(), player(), player());
+	play($a, $url);
+	$a->{stopped} = 1;
+	is play($b, $url), 'direct', 'after a stop: the next one is alone';
+	play($b, station());
+	is play($c, $url), 'direct', 'after a change of station: alone';
+	is_deeply [@{$a->{calls}}, @{$b->{calls}}], [], 'nobody restarted';
+};
+
+subtest 'two players starting at once: the second one finds the first' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	is play($a, $url), 'direct', 'the first opens its stream alone';
+	isa_ok play($b, $url), $RELAY, 'the second, right after';
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'the first joins it';
+};
+
+subtest 'a newcomer the relay does not take: the first one stays as core plays it' => sub {
+	my $url = station();
+	my $a = player();
+	play($a, $url);
+	my $synced = player(); $synced->{synced} = 1;
+	is play($synced, $url), 'direct', 'a player in a sync group';
+	my $excluded = player(); $FakeLyrion::prefs{ $excluded->id }{exclude} = 1;
+	is play($excluded, $url), 'direct', 'an excluded player';
+	is_deeply $a->{calls}, [], 'the first is not restarted';
+	isa_ok play(player(), $url), $RELAY, 'a player the relay takes';
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], '... still finds the first';
+};
+
+subtest 'a paused first player joins when it plays again' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	$a->{paused} = 1;
+	isa_ok play($b, $url), $RELAY, 'the newcomer';
+	is_deeply $a->{calls}, [], 'the paused one is not restarted: that would play it';
+	$a->{paused} = 0;
+	FakeLyrion::notify($a, 'playlist', 'pause', 0);
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'on play it is';
+	isa_ok replay($a), $RELAY, '... and joins';
+	play(player(), $url);
+	is_deeply $a->{calls}, [], 'a third player does not restart it again';
+};
+
+# TuneIn's Tune.ashx lists one station in several formats; each counts as the station (#48)
+subtest 'a TuneIn station: the newcomer takes the entry the first one plays' => sub {
+	my $tune = 'http://opml.radiotime.test/Tune.ashx?id=s' . ++$n;
+	my @entries = map { FakeLyrion::Song->new(url => "http://node.radio.test/$_$n", type => /aac/ ? 'aac' : 'mp3') } qw(aacp_96 mp3_128);
+	$FakeLyrion::playlists{$tune} = \@entries;
+	my $open = sub {
+		my ($client, $i) = @_;
+		my $song = $client->{streamingSong} = FakeLyrion::Song->new(track => $tune, url => $entries[$i]->url, playlist => 1, entry => $entries[$i], client => $client, handler => $H);
+		$H->getNextTrack($song, sub { }, sub { });
+		return 'direct' if $H->canDirectStreamSong($client, $song);
+		return $H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
+	};
+	my ($a, $b) = (player(), player());
+	is $open->($a, 1), 'direct', 'the first plays core\'s choice as core does';
+	my $sb = $open->($b, 0);
+	isa_ok $sb, $RELAY, 'the newcomer';
+	is $b->{streamingSong}->streamUrl, $entries[1]->url, '... on the entry the first one plays';
+	is_deeply $a->{calls}, [['playlist', 'jump', '+0']], 'the first is restarted';
+	my $sa = $open->($a, 0);    # core plays the next entry on +0
+	is $sa->{station}, $sb->{station}, '... and joins the newcomer';
+	delete $FakeLyrion::playlists{$tune};
+};
+
+done_testing;
