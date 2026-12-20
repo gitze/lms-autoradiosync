@@ -35,13 +35,14 @@ sub new {
 
 	my $self = bless Symbol::gensym(), $class;
 	my $cold = Time::HiRes::time() - ($lastRead{ $client->id } || 0) > Plugins::AutoRadioSync::Plugin::IDLE();
-	my ($pos, $joins, $lead) = Plugins::AutoRadioSync::Plugin::startByte($station, $client, $cold);
+	my ($pos, $joins, $lead, $late) = Plugins::AutoRadioSync::Plugin::startByte($station, $client, $cold);
 	%$self = (
 		station => $station,
 		client  => $client,
 		pos     => $pos,
 		joins   => $joins,    # logged on the first read: C-3PO's probe opens a stream and closes it unread (#29)
-		lead    => $lead,     # learnt from on the first offset the loop measures (#41)
+		lead    => $lead,     # set while it joins: the loop learns from its first offset (#41)
+		late    => $late,     # how much earlier it is started for what it learnt it plays late
 		cold    => $cold,
 		since   => Time::HiRes::time(),
 	);
@@ -51,6 +52,14 @@ sub new {
 	# replace an earlier stream of the same player, but keep it: if this one closes first, core still plays that one
 	# (C-3PO opens and closes a second stream on every newsong, #27)
 	push @{ $station->{streams}{ $client->id } }, $self;
+
+	# a joiner buffers with autostart off and is started at a set time (Plugin::_stat, #51). Core streams with autostart
+	# off for a sync group or a fade-in (StreamingController::_Stream), which it reads after this; under a second
+	# there is no fade (Squeezebox::stream_s sends whole seconds)
+	if (defined $lead && $client->can('startAt')) {
+		weaken($Plugins::AutoRadioSync::Plugin::timed{ $client->id } = $self);
+		$client->controller->{fadeIn} ||= 0.001;
+	}
 	_listen($station, $client->id, $self);
 
 	# core retries a live stream that drops; it learns "live" only from headers it reads itself

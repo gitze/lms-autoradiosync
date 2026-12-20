@@ -465,7 +465,7 @@ subtest 'a join that missed by over a second is learnt and fixed after two agree
 	report($ref, 20.0);
 	report($p, 20.0 + $s1->{startSec} - $s2->{startSec} - 1.2);
 	Plugins::AutoRadioSync::Plugin::_tick();
-	is $FakeLyrion::prefs{learn7}{startupCold}, undef, 'one reading: not yet';
+	is $FakeLyrion::prefs{learn7}{lateCold}, undef, 'one reading: not yet';
 	Plugins::AutoRadioSync::Plugin::_tick();
 	is $p->{calls}[0][0], 'skip', 'skipped';
 	(undef, $s1, $s2) = joined($p, 60);

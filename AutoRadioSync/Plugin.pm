@@ -7,6 +7,7 @@ use strict;
 use base qw(Slim::Plugin::Base);
 
 use Slim::Control::Request;
+use Slim::Networking::Slimproto;
 use Slim::Player::ProtocolHandlers;
 use Slim::Player::Source;
 use Slim::Player::Squeezebox2;
@@ -23,10 +24,10 @@ use Plugins::AutoRadioSync::ProtocolHandler;
 use Plugins::AutoRadioSync::Station;
 
 use constant TICK       => 1.0;
-use constant LEAD       => 0.3;    # start-up time of a new player until its first join shows its own; the loop removes the rest
+use constant LEAD       => 0.3;    # audio a joiner gets ahead of its reference for the time until its buffer is ready (spike: 0.05-0.1 s)
 use constant AIRPLAY_READ_AHEAD => 1.0;    # squeeze2raop's default read_ahead (s), the same for a bridge
-use constant LEARN      => 0.5;    # a join moves the learnt start-up this far towards what it showed (#41)
-use constant MAX_MISS   => 3.0;    # a join that missed by more did not start up slowly, it failed (DENON switched on: 2.5 s)
+use constant LEARN      => 0.5;    # a join moves how late a player learnt it starts this far towards what it showed (#41)
+use constant MAX_MISS   => 3.0;    # a join that missed by more did not start late, it failed (DENON switched on: 2.5 s)
 use constant BRIDGE_NEEDS => 1.5;  # audio (s) squeeze2raop holds before it plays, beyond the buffer threshold: 4.3-4.6 s in all (spike)
 use constant JOIN_ROOM  => 2.5;    # a bridge joins 1.3 s ahead of the first listener and needs bufferSecs + BRIDGE_NEEDS from there
 use constant IDLE       => 30;     # a player that played less long ago starts warm: squeeze2raop keeps the speaker's AirPlay session this long
@@ -44,6 +45,8 @@ use constant STARTS_WITHIN => 5;   # a player restart() sent to a new stream has
 use constant MIN_OUTPUT => 44100 * 4 / 2;    # bytes in the player's output buffer: 0.25 s (8 bytes a frame, see OUTPUT_RATE)
 use constant OUTPUT_RATE => 48000 * 8;      # output buffer bytes a second: 8 a frame (squeezelite, SqueezePlay); 48 kHz errs on the safe side
 use constant KEEP       => 0.5;    # audio (s) a skip leaves in the player's output buffer
+use constant TIMED_MIN  => 0.05;   # a joiner ready this close to its start time (or later) is started at once (#51)
+use constant TIMED_WAIT => 2.0;    # a joiner not playing this long after its start time: core starts it (#51)
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.autoradiosync',
@@ -55,6 +58,8 @@ my $prefs = preferences('server');
 my $own   = preferences('plugin.autoradiosync');
 
 my %core;    # protocol => core handler we replaced
+my $coreStat;    # core's handler of a player's status messages (STAT)
+our %timed;      # client id => its stream, buffering for its start time (#51)
 
 sub initPlugin {
 	my $class = shift;
@@ -74,6 +79,8 @@ sub initPlugin {
 
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + TICK, \&_tick);
 	Slim::Control::Request::subscribe(\&_onResume, [['playlist'], ['pause']]);
+	$coreStat = $Slim::Networking::Slimproto::message_handlers{STAT};
+	Slim::Networking::Slimproto::addHandler(STAT => \&_stat) if $coreStat;
 }
 
 # after every plugin's initPlugin: stations of plugins with their own scheme on core's HTTP(S) handler
@@ -92,6 +99,7 @@ sub postinitPlugin {
 sub shutdownPlugin {
 	Slim::Utils::Timers::killTimers(undef, \&_tick);
 	Slim::Control::Request::unsubscribe(\&_onResume);
+	Slim::Networking::Slimproto::addHandler(STAT => $coreStat) if $coreStat;
 	Slim::Player::ProtocolHandlers->registerHandler($_ => $core{$_}) for keys %core;
 }
 
@@ -187,35 +195,34 @@ sub startByte {
 		return $station->byteAt($station->liveTime - $behind) // $station->{base};
 	}
 
-	# its start-up time as its earlier joins showed it (learn), else a guess: like a sync group's start, a player
-	# with a known start delay is sent off that much earlier; an AirPlay bridge without one plays its read-ahead
-	# later than it receives (docs/adr/0001). Learnt apart for a player that was idle: a bridge then sets up its
-	# speaker's AirPlay session first, 0.4-2.5 s more (docs/adr/0001)
-	my $lead = $own->client($client)->get(startupPref($cold));
-	unless ($lead && $lead > 0) {    # none yet (or reset to 0 in the player prefs)
-		my $delay = ($prefs->client($client)->get('startDelay') || 0) / 1000;
-		$delay ||= AIRPLAY_READ_AHEAD if ($client->modelName || '') eq 'RaopBridge';
-		$lead = LEAD + $delay;
-	}
+	# it is started at the moment its reference plays its first byte (#51), and needs the audio up to its buffer-ready.
+	# Like a sync group's start, a player with a known start delay is started that much earlier; an AirPlay bridge
+	# without one plays its read-ahead later than it receives (docs/adr/0001). And what its earlier joins showed it
+	# plays late (learn): its output buffer, which squeezelite does not count at its start time; a bridge that was
+	# idle first sets up its speaker's AirPlay session, 0.4-2.5 s (docs/adr/0001), learnt apart
+	my $delay = ($prefs->client($client)->get('startDelay') || 0) / 1000;
+	$delay ||= AIRPLAY_READ_AHEAD if ($client->modelName || '') eq 'RaopBridge';
+	my $late = $own->client($client)->get(latePref($cold)) || 0;
+	my $lead = LEAD + $delay + $late;
 	# a player starts once it holds its buffer threshold (core: bufferSecs of audio), the spike's AirPlay bridge 1.5 s
 	# more. With less ahead of it, it waits for the live edge and lands where that puts it, whatever its lead (#41)
 	my $need = ($prefs->get('bufferSecs') || 3) + (($client->modelName || '') eq 'RaopBridge' ? BRIDGE_NEEDS : 0);
 	my $onTime = $station->liveTime - ($pos + $lead) >= $need;
-	return ($station->byteAt($pos + $lead) // $station->{total}, $pos + $lead, $onTime ? $lead : undef);
+	return ($station->byteAt($pos + $lead) // $station->{total}, $pos + $lead, $onTime ? $lead : undef, $late);
 }
 
-# the loop's first offset of a player after it joined with $lead: its start-up took that much more or less (#41)
+# the loop's first offset of a player after it joined, started $late s early: it plays that much more or less late (#41)
 sub learn {
-	my ($client, $lead, $delta, $cold) = @_;
+	my ($client, $late, $delta, $cold) = @_;
 	my $p   = $own->client($client);
-	my $was = $p->get(startupPref($cold));
-	my $took = $lead - $delta;
-	$took = $was + LEARN * ($took - $was) if $was && $was > 0;
-	$p->set(startupPref($cold), $took);
-	main::INFOLOG && $log->info(sprintf("%s started %+.0f ms off (%s): start-up %.3f s", $client->name, $delta * 1000, $cold ? 'cold' : 'warm', $took));
+	my $was = $p->get(latePref($cold));
+	my $now = $late - $delta;
+	$now = $was + LEARN * ($now - $was) if defined $was;
+	$p->set(latePref($cold), $now);
+	main::INFOLOG && $log->info(sprintf("%s started %+.0f ms off (%s): plays %.0f ms late", $client->name, $delta * 1000, $cold ? 'cold' : 'warm', $now * 1000));
 }
 
-sub startupPref { $_[0] ? 'startupCold' : 'startup' }
+sub latePref { $_[0] ? 'lateCold' : 'late' }
 
 # play after pause (core notifies 'playlist pause 0'): radio, no timeshift, so rejoin the others at once like a new listener;
 # a player paused while alone on the station, now others play it from the relay, joins them (#50)
@@ -230,6 +237,44 @@ sub _onResume {
 		main::INFOLOG && $log->info($client->name . " resumes: rejoining $station->{url}");
 		restart($client);
 	}
+}
+
+# A joiner buffers with autostart off (ProtocolHandler::new). Core would start it as soon as its buffer is ready (STMl);
+# it starts when its reference plays its first byte instead, as core starts the players of a sync group (#51)
+sub _stat {
+	my ($client, $data) = @_;
+	my $stream = substr($$data, 0, 4) eq 'STMl' && delete $timed{ $client->id };
+	return $coreStat->($client, $data) unless $stream;
+	delete $client->controller->{fadeIn};    # it was there only to get autostart off
+	my $at = startAt($stream);
+	return $coreStat->($client, $data) unless $at;    # core starts it at once; the loop does the rest
+	# to core a heartbeat: it waits for the player to report its start (STMs), as for one with autostart
+	substr($$data, 0, 4) = 'STMt';
+	$coreStat->($client, $data);
+	$client->bufferReady(1);
+	$client->startAt($at);
+	Slim::Utils::Timers::setTimer($client, $at + TIMED_WAIT, \&_timedLost, $stream);
+}
+
+# when a joiner must start to play its first byte as its reference does, or undef if that is too soon
+sub startAt {
+	my $stream = shift;
+	my $client = $stream->{client};
+	return unless defined $stream->{startSec};
+	my (undef, $refPos) = reference($stream->{station}, $client) or return;
+	my $cp = $prefs->client($client);
+	my $early = (($cp->get('startDelay') || 0) + ($cp->get('playDelay') || 0)) / 1000 + ($stream->{late} || 0);
+	my $in = $stream->{startSec} - $refPos - $early;
+	main::INFOLOG && $log->info(sprintf("%s is ready: starts in %.0f ms", $client->name, $in * 1000));
+	return $in >= TIMED_MIN ? Time::HiRes::time() + $in : undef;
+}
+
+# its start time got lost: core starts it now, as on its buffer-ready
+sub _timedLost {
+	my ($client, $stream) = @_;
+	return if $client->isPlaying(1) || !$client->isPlaying || ($stream->{station}{listeners}{ $client->id } || 0) != $stream;
+	$log->warn($client->name . ' has not started at its start time: starting it now');
+	$client->controller->playerBufferReady($client);
 }
 
 sub _tick {
@@ -281,7 +326,7 @@ sub _tick {
 			}
 			# the first offset after a join is how far its start-up missed; seconds more are a failed start, no start-up
 			my $lead = delete $l->{lead};
-			learn($client, $lead, $delta, $l->{cold}) if defined $lead && abs($delta) <= MAX_MISS;
+			learn($client, $l->{late}, $delta, $l->{cold}) if defined $lead && abs($delta) <= MAX_MISS;
 			if (abs($mean) <= LARGE) {
 				next if abs($delta) < ACT || abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
 			}
