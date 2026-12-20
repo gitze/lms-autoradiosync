@@ -1,6 +1,6 @@
 Title: Don't undo a pause when a track start arrives late
 
-Base: `public/9.2`. Branch: `gitze/slimserver:fix-pause-during-track-start` (6f0a3f6, pushed 2026-12-21). Open the PR: https://github.com/LMS-Community/slimserver/compare/public/9.2...gitze:slimserver:fix-pause-during-track-start?expand=1 Second PR, a few days after the remote playlist one.
+Base: `public/9.2`. Branch: `gitze/slimserver:fix-pause-during-track-start` (6f0a3f6). Opened 2026-12-21 as LMS-Community/slimserver#1781.
 
 ---
 
