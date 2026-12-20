@@ -100,7 +100,12 @@ sub fail {
 	$station->close;    # its streams end (ProtocolHandler::sysread)
 	return if $retry;
 	$failed{ $station->{url} } = Time::HiRes::time();
-	$_->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($_)]) for @clients;
+	for my $client (@clients) {
+		# an entry of several streams (TuneIn: an ad, then the station) restarts the same Song ('+0': core's restart);
+		# a jump to its index rescans it, and TuneIn's ad comes back under a new URL each time (#35)
+		my $song = $client->streamingSong;
+		$client->execute(['playlist', 'jump', $song && $song->isPlaylist ? '+0' : Slim::Player::Source::playingSongIndex($client)]);
+	}
 }
 
 sub getDisplayName { 'PLUGIN_AUTORADIOSYNC' }

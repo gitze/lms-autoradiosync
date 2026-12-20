@@ -23,7 +23,7 @@ docker compose up -d --build
 ./lms.sh 02:00:00:00:00:01 status
 ```
 
-Local test station that can drop out: `http://radio:8000/live.mp3` (MP3 128k, ICY, noise, follows the wall clock like a live stream). `docker compose exec radio touch /tmp/down` takes it away (connections end, new ones are refused), `docker compose exec radio rm /tmp/down` brings it back. `http://radio:8000/plain.mp3` is the same station without any ICY header or metadata.
+Local test station that can drop out: `http://radio:8000/live.mp3` (MP3 128k, ICY, noise, follows the wall clock like a live stream). `docker compose exec radio touch /tmp/down` takes it away (connections end, new ones are refused), `docker compose exec radio rm /tmp/down` brings it back. `http://radio:8000/plain.mp3` is the same station without any ICY header or metadata. `http://radio:8000/preroll.m3u` is a TuneIn-like playlist: a 5 s ad file (Content-Length, a new URL on every fetch), then the station (#35).
 
 More players for a load test (`extra3`, `extra4`, …, on their own unrecorded sound card; `spike1`/`spike2` are still measured):
 

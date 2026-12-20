@@ -55,6 +55,7 @@ sub currentTrack { $_[0] }
 sub content_type { $_[0]{type} }
 sub redir        { $_[0]{redir} }
 sub isLive       { $_[0]{isLive} = $_[1] if @_ > 1; $_[0]{isLive} }
+sub isPlaylist   { $_[0]{playlist} }    # an entry that holds several streams (TuneIn's Tune.ashx)
 sub retryData    { $_[0]{retryData} }    # set while core retries a dropped stream
 sub currentTrackHandler { $_[0]{handler} // 'Slim::Player::Protocols::HTTP' }
 
