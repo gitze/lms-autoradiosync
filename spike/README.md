@@ -492,6 +492,29 @@ A pause correction is silence of its own length (`gaps.py`: 50–180 ms for paus
 
 **Core's sync tools.** Lyrion's `checkSync` (`StreamingController::_CheckSync`) uses the same two corrections (`pauseForInterval`, `skipAhead`), on each player's raw last play point once a second (the 8-point mean of `Player::publishPlayPoint` is only for players without accurate play points: SB1, SliMP3, SoftSqueeze). It takes the player furthest ahead as the reference and skips the others forward, from `minSyncAdjust` (default 30 ms) on; it pauses only when the reference cannot skip (SB1, SliMP3). The group follows its fastest clock, and a slower one falls up to 30 ms behind between skips. There is no rate adjustment in slimproto or squeezelite. The one tool that fits is the timed start of a sync group (`startAt`, `strm u`): #51.
 
+## Timed start (#51, 2026-12-20)
+
+A joiner buffers with autostart off and is started (`startAt`, `strm u`) at the moment its reference plays its first byte, as Lyrion starts a sync group. `join.sh`: a third player (`extra3`, `EXTRA=1` with `docker-compose.load.yml`) keeps the station on the relay, `spike1` plays, the joiner stops (or pauses) for 4 s and plays again, 6–16 times per row. "At the join": the loop's first offset after the join (the play points agree with `measure.py` to 1–3 ms; − = the joiner plays later). Local Docker, Lyrion latest, `plain.mp3`; `BURST=10` (the station sends 10 s at once, so the reference plays ~10 s behind live and a bridge has the audio to start on time) except the first two rows of each player.
+
+| Joiner | Start | Rounds | At the join | Under 20 ms |
+|---|---|---|---|---|
+| squeezelite | learnt start-up (1.0.x) | stop/play, 10 + 11 | −152 … +115 ms, mean \|x\| 72 | 2/21 |
+| squeezelite | learnt start-up (1.0.x) | pause/play, 7 | −245 … +201 ms, mean \|x\| 95 | 0/7 |
+| squeezelite | start time, nothing learnt | stop/play, 12 | −394 … −257 ms (mean −326, sd 48) | 0/12 |
+| squeezelite | start time, nothing learnt | pause/play, 6 | −396 … −292 ms (mean −337, sd 38) | 0/6 |
+| squeezelite | start time − learnt lateness (final) | stop/play, 16 | joins 1–2: −353, −287; then −88 … +50 ms, mean \|x\| 26 | 7/15 |
+| AirPlay bridge | learnt start-up (1.0.x) | stop/play, 10 | −51 … +55 ms, mean \|x\| 33 (audio −61 … +45) | 3/10 |
+| AirPlay bridge | learnt start-up (1.0.x) | pause/play, 6 | −57 … +72 ms, mean \|x\| 38 | 1/6 |
+| AirPlay bridge | start time | stop/play, 10; pause/play, 6 | −5 … +4 ms (audio, stop/play: −3 … +2) | 16/16 |
+| AirPlay bridge | start time − learnt lateness (final) | stop/play, 11 | −3 … +3 ms (audio −7 … 0) | 11/11 |
+
+- **AirPlay bridge: exact.** squeeze2raop turns the start time into an AirPlay start time; the join needs no correction at all.
+- **squeezelite: late by its output buffer.** It starts writing at its start time, behind what its output (here ALSA → PulseAudio, 400 ms buffer) already holds, and counts that only in the elapsed time it reports, so the loop sees it at once. Here that is 257–396 ms and varies from start to start; with `-a 40:4` (`ALSA=40:4`) the same. The plugin learns it like the start-up before (the first offset after each join, halfway each time, client prefs `late`/`lateCold`) and starts the player that much earlier: the mean goes, the spread (±70 ms here) stays, still about a third of the learnt start-up's. On a sound card with squeezelite's default 40 ms buffer it should be smaller; not measured. `PULSE_LATENCY_MSEC=30` to get closer to one made the spike's players stall (the reference ended up 45–59 s behind live): no numbers.
+- **The players already playing: no gap.** `gaps.py` on `spike1` (the reference): 0 gaps in 450 + 450 + 274 + 362 + 274 s. In the AirPlay variant `spike1` had 2 gaps of 0.23–0.26 s, not at a join (its own underruns, as in "AirPlay bridge" above).
+- **The joiner starts a little later:** its start time comes 0.25–0.33 s (squeezelite) or 1.25–1.33 s (bridge) after its buffer-ready; with nothing learnt, squeezelite was silent 4.6–4.9 s for a 4 s stop instead of 4.0–4.3 s.
+- **Core's state machine:** Lyrion shows the joiner playing while it waits and after its start; pause, play (a timed join again), a station change and stop work as usual. Autostart off comes from a fade-in under a second (`StreamingController::_Stream`, the same in 9.0.0, 9.1 and 9.2.0); the start time never got lost (no "has not started at its start time" in any run).
+- A first listener (alone it plays directly, #50) still starts as Lyrion starts it.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

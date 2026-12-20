@@ -11,7 +11,7 @@ import http.server, os, threading, time
 
 DATA = open("/noise.mp3", "rb").read()
 BPS = 16000        # 128 kbit/s
-BURST = 2 * BPS    # sent at once, like real stations
+BURST = int(os.environ.get("BURST") or 2) * BPS    # sent at once, like real stations (s)
 METAINT = 16000
 
 

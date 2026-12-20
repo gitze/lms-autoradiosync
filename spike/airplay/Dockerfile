@@ -14,6 +14,6 @@ RUN arch=$(case "$TARGETARCH" in amd64) echo x86_64;; arm64) echo aarch64;; *) e
        https://raw.githubusercontent.com/philippe44/LMS-Raop/437ff68407da6f30699fac543025fa88b959df11/plugin/Bin/squeeze2raop-linux-$arch-static \
     && chmod 755 /usr/local/bin/squeeze2raop
 COPY players/asound.conf /etc/asound.conf
-COPY players/measure.py airplay/start.sh /usr/local/bin/
+COPY players/measure.py players/gaps.py airplay/start.sh /usr/local/bin/
 COPY airplay/shairport-sync.conf /etc/shairport-sync.conf
 ENTRYPOINT ["/usr/local/bin/start.sh"]

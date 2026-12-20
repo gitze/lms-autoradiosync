@@ -14,6 +14,7 @@ BEGIN {
 		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
 		Slim/Utils/Log.pm Slim/Utils/Prefs.pm Slim/Utils/Timers.pm Slim/Networking/Async/HTTP.pm
 		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm Slim/Control/Request.pm Slim/Music/Info.pm Slim/Schema.pm
+		Slim/Networking/Slimproto.pm
 	);
 }
 
@@ -106,10 +107,20 @@ sub getParam { $_[0]{ $_[1] } }
 
 package Slim::Utils::Timers;
 our %timers;
-sub setTimer   { my ($obj, $when, $cb) = @_; $timers{"$cb"} = [$obj, $when, $cb] }
+sub setTimer   { my ($obj, $when, $cb, @args) = @_; $timers{"$cb"} = [$obj, $when, $cb, @args] }
 sub killTimers { my ($obj, $cb) = @_; delete $timers{"$cb"} }
 # time passes: run the timers set on $obj
-sub FakeLyrion::fire { my $obj = shift; for (grep { ($_->[0] || 0) == $obj } values %timers) { delete $timers{"$_->[2]"}; $_->[2]->($obj) } }
+sub FakeLyrion::fire { my $obj = shift; for (grep { ($_->[0] || 0) == $obj } values %timers) { delete $timers{"$_->[2]"}; $_->[2]->($obj, @$_[3 .. $#$_]) } }
+
+# a player's status messages (STAT): core's handler gets what the plugin passes on
+package Slim::Networking::Slimproto;
+our %message_handlers = (STAT => sub { push @{ $_[0]{stat} }, substr(${ $_[1] }, 0, 4) });
+sub addHandler { $message_handlers{ $_[0] } = $_[1] }
+sub FakeLyrion::stat { my ($client, $code) = @_; my $data = $code . "\0" x 49; $message_handlers{STAT}->($client, \$data) }
+
+# a player's StreamingController: what the plugin reads and sets on it
+package FakeLyrion::Controller;
+sub playerBufferReady { push @{ $_[1]{calls} }, ['bufferReady'] }
 
 package Slim::Networking::Async::HTTP;
 sub new          { my $s = bless {}, shift; push @FakeLyrion::http, $s; $s }
@@ -137,6 +148,9 @@ sub bufferFullness   { $_[0]{bf} // 0 }    # bytes of the stream in the player's
 sub isStopped        { $_[0]{stopped} }
 sub power            { $_[0]{power} // 1 }
 sub streamingSong    { $_[0]{streamingSong} }
+sub controller       { $_[0]{controller} ||= bless {}, 'FakeLyrion::Controller' }
+sub startAt          { push @{ $_[0]{calls} }, ['startAt', $_[1]] }
+sub bufferReady      { $_[0]{bufferReady} = $_[1] }
 
 package FakeLyrion;
 
