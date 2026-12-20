@@ -2,7 +2,7 @@
 # side by side (player 1 = left, player 2 = right) to measure their real offset.
 services:
   lms:
-    image: lmscommunity/lyrionmusicserver
+    image: lmscommunity/lyrionmusicserver:${LMS_TAG:-latest}
     volumes:
       - ./.lms-config:/config:rw
       - ../AutoRadioSync:/config/cache/Plugins/AutoRadioSync:ro
