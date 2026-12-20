@@ -173,6 +173,7 @@ sub _close {
 	Slim::Utils::Timers::killTimers($self, \&_close);
 	$self->{http}->disconnect if $self->{http};
 	delete $self->{http};
+	delete $self->{ref};    # a listener, which holds the station: the cycle would keep its buffer forever
 	delete $stations{ $self->{url} } if ($stations{ $self->{url} } || 0) == $self;
 }
 

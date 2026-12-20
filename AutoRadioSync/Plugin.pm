@@ -142,7 +142,8 @@ sub reference {
 	for my $l (sort { bridge($a) <=> bridge($b) || $a->{since} <=> $b->{since} } values %{ $station->{listeners} }) {
 		next if $client && $l->{client} == $client;
 		my $pos = position($l);
-		return ($l, $pos) if defined $pos;
+		# one playing behind the ring buffer cannot be joined: it is the one to rejoin the others
+		return ($l, $pos) if defined $pos && $pos >= ($station->{ft}[0] // 0);
 	}
 	return;
 }

@@ -89,6 +89,36 @@ subtest 'a reference far behind restarts at the other players position' => sub {
 	is_deeply $ref->{calls}, [['playlist', 'jump', 0]], 'restart the reference';
 };
 
+subtest 'a reference that fell behind the ring buffer is restarted, not followed' => sub {
+	# seen in the soak test (#12): the reference stalled until it played over 60 s behind live; a
+	# restart of the other cannot reach its position, starts on the oldest frame and repeats every 15 s
+	my ($ref, $p, $s1, $s2) = pair();
+	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 3000));    # 89 s more: the start drops out
+	my $oldest = $s1->{station}{ft}[0];
+	cmp_ok $oldest, '>', 25, 'buffer no longer holds the first 25 s';
+	report($ref, 20.0);
+	report($p, $oldest + 30 - $s2->{startSec});
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p->{calls}, [], 'the player inside the buffer is left alone';
+	is_deeply $ref->{calls}, [['playlist', 'jump', 0]], 'the one behind the buffer rejoins it';
+};
+
+subtest 'a closed station is freed, also after the loop chose a reference' => sub {
+	# soak test (#12): Lyrion kept ~1 MB more after every stop/start, about one station's buffer
+	my ($ref, $p, $s1, $s2) = pair();
+	report($ref, 5.0);
+	report($p, 5.0 - $s2->{startSec});
+	Plugins::AutoRadioSync::Plugin::_tick();
+	ok $s1->{station}{ref}, 'the loop chose a reference';
+	Scalar::Util::weaken(my $station = $s1->{station});
+	$_->close for $s1, $s2;
+	$station->close;
+	@held = grep { $_ != $s1 && $_ != $s2 } @held;    # core drops closed streams
+	undef $_ for $s1, $s2;
+	@FakeLyrion::http = ();    # Lyrion drops a disconnected request; the fake keeps them all
+	ok !defined $station, 'nothing holds the station any more';
+};
+
 subtest 'a paused player is left alone' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);
