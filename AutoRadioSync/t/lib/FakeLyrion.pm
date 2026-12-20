@@ -134,6 +134,7 @@ sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }
 sub execute          { push @{ $_[0]{calls} }, $_[1] }
 sub isPlaying        { $_[0]{paused} || $_[0]{stopped} ? 0 : 1 }
 sub isStopped        { $_[0]{stopped} }
+sub power            { $_[0]{power} // 1 }
 sub streamingSong    { $_[0]{streamingSong} }
 
 package FakeLyrion;

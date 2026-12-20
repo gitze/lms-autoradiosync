@@ -50,6 +50,14 @@ PLUGIN_AUTORADIOSYNC_DIRECT
 	DE	Direkt-Stream
 	EN	direct stream
 
+PLUGIN_AUTORADIOSYNC_PAUSED
+	DE	pausiert
+	EN	paused
+
+PLUGIN_AUTORADIOSYNC_OFF
+	DE	ausgeschaltet
+	EN	off
+
 PLUGIN_AUTORADIOSYNC_REFERENCE
 	DE	Referenz
 	EN	reference

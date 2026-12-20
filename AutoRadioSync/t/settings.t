@@ -60,6 +60,18 @@ subtest 'a player alone on a station: listed with its station as direct stream' 
 	ok !grep({ $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} }), 'gone once it stops';
 };
 
+# Lyrion pauses a player it switches off, and closes a radio stream only once the paused player's buffer is full
+# (StreamingController, bug 7620): until then it is still on the station, without a position to show
+subtest 'a paused or switched-off player on the relay: shown as such, not as measuring' => sub {
+	my $url = 'http://radio.test/paused';
+	my ($on, $paused, $off) = map { FakeLyrion::Client->new($_) } qw(on paused off);
+	my @held = map { FakeLyrion::tune($url, $_) } $on, $paused, $off;
+	$paused->{paused} = 1;
+	@$off{qw(paused power)} = (1, 0);
+	my ($s) = grep { $_->{url} eq $url } @{ $S->handler(undef, {})->{stations} };
+	is_deeply { map { $_->{name} => $_->{state} } @{ $s->{players} } }, { on => undef, paused => 'paused', off => 'off' }, 'paused, off';
+};
+
 subtest 'the player settings page shows only for players the relay supports' => sub {
 	my $P = 'Plugins::AutoRadioSync::PlayerSettings';
 	ok $P->validFor($kitchen), 'squeezelite: shown';

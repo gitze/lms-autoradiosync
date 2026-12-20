@@ -10,7 +10,7 @@
 				<td>[% s.url | html %]</td>
 				<td>[% IF s.players.size %][% FOREACH p = s.players %]
 					<div>[% p.name | html %]:
-					[% IF p.direct %][% "PLUGIN_AUTORADIOSYNC_DIRECT" | string %][% ELSE %]
+					[% IF p.direct %][% "PLUGIN_AUTORADIOSYNC_DIRECT" | string %][% ELSIF p.state == 'off' %][% "PLUGIN_AUTORADIOSYNC_OFF" | string %][% ELSIF p.state == 'paused' %][% "PLUGIN_AUTORADIOSYNC_PAUSED" | string %][% ELSE %]
 					[% IF p.ref %][% "PLUGIN_AUTORADIOSYNC_REFERENCE" | string %][% ELSIF p.offset.defined %][% IF p.offset > 0 %]+[% END %][% p.offset %] ms[% ELSE %][% "PLUGIN_AUTORADIOSYNC_MEASURING" | string %][% END %]
 					([% "PLUGIN_AUTORADIOSYNC_CORRECTIONS" | string %]: [% p.corrections %])[% END %]</div>
 				[% END %][% ELSE %][% "PLUGIN_AUTORADIOSYNC_CLOSING" | string %][% END %]</td>

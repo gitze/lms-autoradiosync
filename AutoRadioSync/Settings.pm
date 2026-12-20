@@ -43,6 +43,7 @@ sub handler {
 					map {
 						{
 							name        => $_->{client}->name,
+							state       => state($_->{client}),
 							ref         => ($s->{ref} && $s->{ref} == $_) ? 1 : 0,
 							offset      => defined $_->{offset} ? sprintf('%.0f', $_->{offset} * 1000) + 0 : undef,
 							corrections => $_->{corrections} || 0,
@@ -55,6 +56,9 @@ sub handler {
 
 	return $class->SUPER::handler($client, $params);
 }
+
+# Lyrion pauses a player it switches off and closes its radio stream only once its buffer is full: no position till then
+sub state { my $c = shift; !$c->power ? 'off' : !$c->isPlaying ? 'paused' : undef }
 
 # the station's name as Lyrion shows it for a player's stream (its status: remote_title): the entry the user chose
 sub stationName { my $song = $_[0] && $_[0]->streamingSong; my $track = $song && $song->track; $track && $track->title }
