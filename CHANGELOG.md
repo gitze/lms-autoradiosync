@@ -27,3 +27,4 @@ Behaviour worth knowing:
 - A player that has to catch up skips no more than it holds in its buffer, so it does not drop out. A player with too small a buffer restarts its stream at the others' position instead: one short gap (#37).
 - Joining works however long the station has been playing (#36).
 - TuneIn's pre-roll ad plays, then the player goes on to the station in sync. Play after pause goes back to the station without a new ad (#35, #39, #40).
+- A TuneIn station that comes in several formats (AAC and MP3) plays in the format the other players already get, so all of them stay on one stream. Lyrion would otherwise switch to the next format on every stop and play (#48).
