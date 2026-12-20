@@ -35,17 +35,22 @@ sub whyNot {
 	return 'player excluded' if $prefs->client($client)->get('exclude');    # opted out on its player settings page
 	return 'player in a sync group' if $client->isSynced(1);    # user-made sync groups sync themselves
 	return 'not live (duration ' . $song->duration . ')' if $song->duration;
-	# the frame formats Align knows, asked as Song::open asks: a plugin may say otherwise, and a playlist's
-	# next stream is not scanned, so only core's contentType knows it from the URL (#39)
-	my $h = $song->currentTrackHandler;
-	my $format = ($h && $h->can('formatOverride') ? $h->formatOverride($song) : Slim::Music::Info::contentType($song->currentTrack)) || '';
-	return "format '$format'" unless $format =~ /^(?:mp3|aac)$/;
+	my $format = streamFormat($song);
+	return "format '$format'" unless $format =~ /^(?:mp3|aac)$/;    # the frame formats Align knows
 	return 'not http(s)' unless ($song->streamUrl || '') =~ m{^https?://}i;
 	return 'a playlist' if Slim::Music::Info::isPlaylist($song->streamUrl);    # e.g. HLS, which a plugin hands to PlayHLS
 	my $station = Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl);
 	return "$station failed in the relay recently" if Plugins::AutoRadioSync::Plugin::failed($station);
 	return ALONE unless listened($song, $client);
 	return;
+}
+
+# the song's format, asked as Song::open asks: a plugin may say otherwise, and a playlist's
+# next stream is not scanned, so only core's contentType knows it from the URL (#39)
+sub streamFormat {
+	my $song = shift;
+	my $h = $song->currentTrackHandler;
+	return ($h && $h->can('formatOverride') ? $h->formatOverride($song) : Slim::Music::Info::contentType($song->currentTrack)) || '';
 }
 
 sub relays {

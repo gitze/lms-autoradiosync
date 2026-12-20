@@ -44,6 +44,7 @@ sub new {
 		lead    => $lead,     # learnt from on the first offset the loop measures (#41)
 		cold    => $cold,
 		since   => Time::HiRes::time(),
+		format  => Plugins::AutoRadioSync::HTTP::streamFormat($args->{song}),    # mp3 or aac: HTTP::whyNot relays no other
 	);
 
 	main::DEBUGLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->debug(sprintf("%s new stream: pos=%d base=%d total=%d", $client->name, $self->{pos}, $station->{base}, $station->{total}));
@@ -123,7 +124,7 @@ sub _listen { my ($s, $id, $stream) = @_; weaken($s->{listeners}{$id} = $stream)
 sub DESTROY { local $@; eval { $_[0]->close } }
 
 sub opened        { 0 }
-sub contentType   { 'mp3' }
+sub contentType   { $_[0]->{format} }
 sub bitrate       { $_[0]->{station}->kbps * 1000 }
 
 1;
