@@ -9,6 +9,7 @@ use FakeLyrion;
 
 my $root = "$FindBin::Bin/..";
 unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
+require Plugins::AutoRadioSync::Plugin;    # loads the relay, as in Lyrion
 require Plugins::AutoRadioSync::Settings;
 require Plugins::AutoRadioSync::PlayerSettings;
 
@@ -44,6 +45,16 @@ subtest 'group players and UPnP/Cast bridges are not offered: the relay never pl
 	$S->handler(undef, { saveSettings => 1, sync_kitchen => 1, sync_office => 1, sync_denon => 1 });
 	ok !exists $FakeLyrion::prefs{wohnraum}{exclude}, 'no pref written for the group player';
 	ok !exists $FakeLyrion::prefs{xander}{exclude}, 'none for the Cast bridge';
+};
+
+# a player alone on a station plays it as core does (#50): the page still shows it there
+subtest 'a player alone on a station: listed with its station as direct stream' => sub {
+	my $song = $kitchen->{streamingSong} = FakeLyrion::Song->new(url => 'http://radio.test/alone');
+	Plugins::AutoRadioSync::HTTP->canDirectStreamSong($kitchen, $song);
+	my ($s) = grep { $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} };
+	is_deeply $s->{players}, [ { name => 'kitchen', direct => 1 } ], 'kitchen, direct stream';
+	$kitchen->{stopped} = 1;
+	ok !grep({ $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} }), 'gone once it stops';
 };
 
 subtest 'the player settings page shows only for players the relay supports' => sub {

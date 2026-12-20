@@ -121,7 +121,10 @@ sub listened {
 	return scalar solos(station($song), $client);
 }
 
-# the players other than $client alone on $station; one that stopped or plays something else is not any more
+# stations that players play alone, as core does: station => [players]
+sub alone { map { my @c = solos($_); @c ? ($_ => \@c) : () } keys %solo }
+
+# the players other than $client (if any) alone on $station; one that stopped or plays something else is not any more
 sub solos {
 	my ($station, $client) = @_;
 	my $on = $solo{$station} or return;
@@ -130,7 +133,7 @@ sub solos {
 		delete $on->{ $c->id } if $c->isStopped || !$song || station($song) ne $station;
 	}
 	delete $solo{$station} unless %$on;
-	return grep { $_->id ne $client->id } values %$on;
+	return grep { !$client || $_->id ne $client->id } values %$on;
 }
 
 # $client plays $station as core does, as it did when it was alone there

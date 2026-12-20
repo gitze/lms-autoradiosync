@@ -26,16 +26,20 @@ sub handler {
 	}
 	$params->{players} = [ map { { id => $_->id, name => $_->name, sync => $prefs->client($_)->get('exclude') ? 0 : 1 } } @players ];
 
+	# players alone on a station play it as core does (#50), shown as direct stream
+	my %alone = Plugins::AutoRadioSync::HTTP::alone();
+	my %relayed = map { $_->{url} => $_ } Plugins::AutoRadioSync::Station->all;
 	$params->{stations} = [
 		sort { $a->{url} cmp $b->{url} }
 		map {
-			my $s = $_;
+			my $s = $relayed{$_} || {};
 			{
-				url     => $s->{url},
+				url     => $_,
 				title   => $s->{title},
-				kbps    => $s->kbps,
+				kbps    => $s->{url} && $s->kbps,
 				players => [
 					sort { $a->{name} cmp $b->{name} }
+					(map { { name => $_->name, direct => 1 } } @{ $alone{$_} || [] }),
 					map {
 						{
 							name        => $_->{client}->name,
@@ -43,10 +47,10 @@ sub handler {
 							offset      => defined $_->{offset} ? sprintf('%.0f', $_->{offset} * 1000) + 0 : undef,
 							corrections => $_->{corrections} || 0,
 						}
-					} values %{ $s->{listeners} }
+					} values %{ $s->{listeners} || {} }
 				],
 			}
-		} Plugins::AutoRadioSync::Station->all
+		} keys %{ { %relayed, %alone } }
 	];
 
 	return $class->SUPER::handler($client, $params);
