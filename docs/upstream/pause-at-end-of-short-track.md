@@ -53,7 +53,7 @@ Pauses after 4.85 s went wrong 22 times out of 24, earlier ones 3 out of 24.
 
 ### Possible fix
 
-`_Playing` already leaves the state alone while rebuffering (bug 10681) and only moves the track info on. Doing the same while paused would cover steps 4-6. Not tested:
+`_Playing` already leaves the state alone while rebuffering (bug 10681) and only moves the track info on. Doing the same while paused covers steps 4-6. Tested: 0 of 24 bad on 9.1.2 and on 9.2.0 (before 14 and 11 of 24).
 
 ```diff
 --- a/Slim/Player/StreamingController.pm
