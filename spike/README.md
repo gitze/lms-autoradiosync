@@ -297,6 +297,38 @@ All readings had quality ≥ 0.99.
 
 Not tested: 9.0.1–9.0.3 (core between the two tested ends), Windows and macOS installs, real players on 9.0.
 
+## Lyrion 9.2 (2026-12-20, #42)
+
+The image has one 9.2 tag, `9.2.0` (digest the same as `dev` and `9.2.0-dev`): a nightly of the `public/9.2` branch built 2026-12-17 (revision 1797440642). No 9.2 release exists yet. `latest` is still 9.1.1; 9.1.2 came out on 2026-12-04. 9.2.0 runs on Perl 5.40.1 and Net::HTTP 6.23 (9.0 and 9.1: Perl 5.36, Net::HTTP 6.19). Same method as for 9.0 (`spike1` plays, `spike2` joins 75 s later, `measure.py 10 4 5`, `spike2` pause 15 s / play, `measure.py 10 3 5`, both stop), fresh `.lms-config`, plugin as of f8e1578, `plugin.autoradiosync` at DEBUG.
+
+| Check | 9.2.0 |
+|---|---|
+| Plugin loads, no warning or error in `server.log` | yes |
+| `/plugins/AutoRadioSync/settings.html` | 200, player list shown |
+| SRF 3 MP3 (http): one radio connection for both | yes |
+| SRF 3: offset after a join at 75 s / after pause-play | +2.2 / +3.0 ms |
+| RP AAC 128 (https): one radio connection for both | yes |
+| RP AAC: offset after a join at 75 s / after pause-play | +5.1 / +2.1 ms |
+| Both players stopped: station closed, radio connection gone | yes, after 30 s |
+| `preroll.m3u`: station after the ad relayed | 9 of 10 |
+
+All readings had quality ≥ 0.99. After each join and each resume the loop made one skip (50 to 273 ms), as on 9.1.
+
+**Core API.** Every `Slim::` call and every core method the plugin calls on a client, song, track or controller exists in 9.2.0 with the same arguments. Of the core files the plugin touches, 9.2 changes:
+
+- `Networking::Async::HTTP`: the body reader is rewritten. It reads body bytes that came with the headers at once and drains IO::Socket::SSL's buffer in a loop (`Async::Socket::HTTPS::can_read`). The `onStream`/`onBody`/`onError` contract the station uses is unchanged: a false return from `onStream` still ends the body and calls `onBody`; new is only that it returns quietly when `onStream` dropped the connection itself, where 9.1 called `onBody` once more.
+- `Protocols::HTTP`: the enhanced (persistent) HTTP path no longer leaks a connection that is closed while connecting, and the title split moves into `splitTitleArtist`. Both are on core's own streams; the plugin overrides neither, and `wrap` compares only the connection methods.
+- `Protocols::HTTPS::close` removes the socket from its `IO::Select`. Only core's sockets have one; the relay stream does not.
+- `StreamingController` no longer counts a song that failed to resolve as taking room in the queue (`_roomInQueue`). It changes when core asks for the next track, which is the pre-roll path below.
+- `Song` sets sample rate and size for transcoded streams and has `handleSampleAndBitrate`; `Source` wakes a full transcoding pipeline when it drains. Both only matter to a transcoding player; the relay still reports its bitrate.
+- `Squeezebox2`, `SqueezePlay`, `Client`, `Info`, `Prefs`: new prefs and helpers (local replay gain, per-player time zone, `isLossy`, prefs namespace check); `playPoint`, `skipAhead`, `pauseForInterval` and the accessors the plugin reads are unchanged. `plugin.autoradiosync` passes the new namespace check.
+
+Nothing to change in the plugin.
+
+**Pre-roll playlist (`preroll.m3u`, #35).** `spike1` played the playlist 10 times, the station closed before each try, for comparison with #39. 9 of 10 times the station after the ad went through the relay (9.0.4 and 9.1.1: 8 of 10). Each time the ad was opened in the relay, failed as `not live (Content-Length)` and was played directly, as on 9.1. The miss was the first try (12:24:18 UTC): after the ad the plugin opened no station and the player fetched `live.mp3` itself (it played, unsynced), the same as the misses on 9.0.4 and 9.1.1. One run of 10 cannot tell whether 9.2's `_roomInQueue` changes the rate. Radio played in every case.
+
+Not tested: a 9.2 release (none exists; the nightly can still change), 9.1.2, Windows and macOS installs, real players on 9.2.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
