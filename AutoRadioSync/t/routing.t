@@ -26,13 +26,14 @@ my $RELAY = 'Plugins::AutoRadioSync::ProtocolHandler';
 my $n = 0;
 
 # what the player ends up with for this song, asked the way Song::open asks
-sub play {
+sub play { my $s = stream(@_); ref $s && $s->isa($RELAY) ? 'relay' : $s }
+
+sub stream {
 	my ($handler, $client, %song) = @_;
 	my $song = FakeLyrion::Song->new(url => 'http://radio.test/live' . ++$n, %song);
 	FakeLyrion::busy($song, $client);    # alone on it, a player plays it as core does (t/solo.t)
 	return 'direct' if $handler->canDirectStreamSong($client, $song);
-	my $s = $handler->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
-	return ref $s && $s->isa($RELAY) ? 'relay' : $s;
+	return $handler->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
 }
 
 my $H  = 'Plugins::AutoRadioSync::HTTP';
@@ -68,6 +69,7 @@ is play($H, $excluded), 'direct', 'a player excluded on its settings page: as co
 is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as core';
 is play($H, $c->(), type => 'aac'), 'relay', 'aac (ADTS) is relayed';
 is play($H, $c->(), type => 'ogg'), 'direct', 'ogg: as core';
+is stream($H, $c->(), type => $_)->contentType, $_, "the relay stream says it is $_" for qw(mp3 aac);
 
 # the station after TuneIn's pre-roll ad: core does not scan a playlist's next stream, so its track has no
 # content type yet and core's Song::open takes the format from the URL (#39)
@@ -331,6 +333,7 @@ package Plugins::PlanetLike::ProtocolHandler {
 subtest 'what a plugin says it plays decides, as in Song::open' => sub {
 	my $W = Plugins::AutoRadioSync::HTTP::wrap('Plugins::PlanetLike::ProtocolHandler');
 	is play($W, $c->(), track => 'planetlike://kiss', handler => $W, url => 'https://cdn.test/kiss.aac'), 'relay', 'aac';
+	is stream($W, $c->(), track => 'planetlike://kiss', handler => $W, url => 'https://cdn.test/kiss.aac')->contentType, 'aac', '... and the relay stream says so';
 	is play($W, $c->(), track => 'planetlike://kiss', handler => $W, url => 'https://cdn.test/kiss.m4a'), 'plugin stream', 'mp4 (not ADTS)';
 	is play($W, $c->(), track => 'planetlike://absolute', handler => $W, url => 'https://cdn.test/abs/playlist.m3u8'), 'plugin stream', 'an HLS playlist';
 };
