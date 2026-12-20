@@ -4,7 +4,7 @@ services:
   lms:
     image: lmscommunity/lyrionmusicserver:${LMS_TAG:-latest}
     volumes:
-      - ./.lms-config:/config:rw
+      - ${LMS_CONFIG:-./.lms-config}:/config:rw
       - ../AutoRadioSync:/config/cache/Plugins/AutoRadioSync:ro
     ports:
       - "127.0.0.1:${LMS_PORT:-9000}:9000/tcp"

@@ -340,6 +340,17 @@ After the fix (undef means "no data yet", as in core's `Scanner::Remote`; the fo
 
 Not tested: 9.0.4 and 9.2.0 after the fix (same plugin path), real TuneIn pre-rolls.
 
+## Checks against Lyrion versions (#45)
+
+`check.sh <tag>` runs the checks of the 9.0 and 9.2 sections unattended on one image tag, with the local test radio only: `spike1` plays `live.mp3`, `spike2` joins 75 s later, `measure.py 10 4 5`, `spike2` pause 15 s / play, `measure.py 10 3 5`, both stop. It fails unless the server log has no line from the plugin (default level WARN), the settings page answers 200 with both players, the radio has exactly one connection and it comes from Lyrion, every reading is under 20 ms, and the station is still open 10 s after the stop and gone 45 s after it (`CLOSE_AFTER` is 30 s). Last, as an extra that never fails the run, `spike1` plays `preroll.m3u` and the result says whether the station after the ad went through the relay and whether its play time still moves (a stuck player, #44). Connections are counted in `/proc/net/tcp` of the LMS container (relay) and of the players container (direct). Each run gets a fresh config in `check-out/<tag>/config` (compose variable `LMS_CONFIG`) and stops its containers at the end.
+
+```sh
+COMPOSE_PROJECT_NAME=spike45 LMS_PORT=9045 CLI_PORT=9145 ./check.sh 9.1.1
+cat check-out/9.1.1/result.txt      # also measure-*.txt, server.log, spike?.log
+```
+
+GitHub Actions runs it weekly for every current Lyrion version (`.github/workflows/lyrion-versions.yml`, see [DEVELOPER.md](../DEVELOPER.md#checks-against-lyrion-versions)). The players need no sound card there either: they play into a PulseAudio null sink inside their container.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

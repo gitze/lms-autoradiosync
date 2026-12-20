@@ -63,6 +63,16 @@ prove AutoRadioSync/t
 
 Tests fake the few Lyrion classes the plugin touches (`t/lib/FakeLyrion.pm`), so they run without a server; besides Perl they need `HTTP::Message` (Debian: `libhttp-message-perl`), which Lyrion ships. GitHub Actions runs them on every push. New logic needs a test; behaviour on real players is checked in the [spike](spike/README.md).
 
+### Checks against Lyrion versions
+
+`spike/check.sh <tag>` starts the spike on the Lyrion image `lmscommunity/lyrionmusicserver:<tag>` with a fresh config and runs the real-server checks (plugin loads cleanly, settings page, one shared radio connection, offset under 20 ms after a late join and after pause/play, station closed after its grace period) against the local test radio. It takes about 4 minutes, exits non-zero on a failure and leaves its results in `spike/check-out/<tag>/`:
+
+```bash
+spike/check.sh 9.2.0
+```
+
+The workflow `.github/workflows/lyrion-versions.yml` runs it every Monday and on demand (Actions → Lyrion versions → Run workflow, optionally for one tag) for `latest`, the newest patch of each minor from `install.xml`'s `minVersion` on, and `dev`. Each tag's results are an artifact of the run. A failing released tag opens an issue "Checks fail on Lyrion <tag>" labelled `needs-triage`, or comments on the open one; a failing `dev` only fails the run.
+
 ## Lyrion source
 
 The design was checked against the `public/9.0` branch of [LMS-Community/slimserver](https://github.com/LMS-Community/slimserver). The most relevant files:
