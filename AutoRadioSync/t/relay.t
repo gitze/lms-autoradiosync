@@ -183,6 +183,23 @@ subtest 'a 320 kbit/s station without icy-br keeps about a minute in its buffer'
 	cmp_ok $kept, '<=', 61, '... and not much more than a minute';
 };
 
+# 417-byte frames of 1152 / 44100 s: 15963.28 bytes/s, so the trim is no whole number of bytes (#36)
+subtest 'a listener that joins after the buffer trimmed at a fractional rate gets audio' => sub {
+	my $url = 'http://radio.test/trimmed';
+	my $first = FakeLyrion::tune($url, FakeLyrion::Client->new('tr1'));
+	my $http = FakeLyrion::station_http();
+	FakeLyrion::feed($http, $frames->($_ * 38 + 1 .. $_ * 38 + 38), 'icy-br' => 128) for 0 .. 70;    # 70.5 s
+	$first->close;
+
+	my $st = $first->{station};
+	cmp_ok $st->{base}, '>', 0, 'the buffer has trimmed';
+	my $s2 = FakeLyrion::tune($url, FakeLyrion::Client->new('tr2'));
+	my $audio = FakeLyrion::drain($s2);
+	is substr($audio, 0, 4), pack('C4', 0xFF, 0xFA, 0x90, 0x64), 'gets audio, starting with a frame header';
+	cmp_ok abs($st->liveTime - 4 - $s2->{startSec}), '<', 0.03, 'starts 4 s behind live';
+	is $st->{base}, int $st->{base}, 'base is a whole byte count';
+};
+
 subtest 'players never get ICY metadata' => sub {
 	my $url  = 'http://radio.test/icy';
 	my $s    = FakeLyrion::tune($url, FakeLyrion::Client->new('m1'));
