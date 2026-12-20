@@ -2,6 +2,8 @@
 """Local test station for drop-out tests: http://radio:8000/live.mp3 (MP3 128k CBR, ICY).
 http://radio:8000/plain.mp3 is the same without any ICY header or metadata.
 http://radio:8000/preroll.m3u is a TuneIn-like playlist: a 5 s on-demand ad (Content-Length; its URL changes with every fetch, as TuneIn's), then live.mp3 (#35).
+http://radio:8000/preroll-redirect.m3u is the same, but the ad's first fetch (Lyrion's scan) gets a redirect 2 s late,
+later ones (the player) the ad in real time (#47).
 
 Plays /noise.mp3 in a loop at real-time speed. The position follows the wall clock,
 so a restarted server goes on "live". While /tmp/down exists the server is gone:
@@ -13,6 +15,7 @@ DATA = open("/noise.mp3", "rb").read()
 BPS = 16000        # 128 kbit/s
 BURST = 2 * BPS    # sent at once, like real stations
 METAINT = 16000
+SEEN = set()      # /adr URLs fetched before
 
 
 def watch_down():
@@ -26,9 +29,20 @@ class Station(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/preroll"):
-            return self.send_file("audio/x-mpegurl", f"http://radio:8000/ad.mp3?skey={time.time()}\nhttp://radio:8000/live.mp3\n".encode())
+            # /preroll-redirect.m3u: the first fetch of the ad (Lyrion's scan) gets a redirect 2 s late, so the station's scan
+            # ends first and Lyrion then swaps the ad's entry; later fetches (the player) get the ad itself,
+            # in real time, so the player is still loading it when the swap comes (#47)
+            ad = "adr" if self.path.startswith("/preroll-redirect") else "ad"
+            return self.send_file("audio/x-mpegurl", f"http://radio:8000/{ad}.mp3?skey={time.time()}\nhttp://radio:8000/live.mp3\n".encode())
+        if self.path.startswith("/adr") and self.path not in SEEN:
+            SEEN.add(self.path)
+            time.sleep(2)
+            self.send_response(302)
+            self.send_header("Location", self.path.replace("/adr.mp3", "/ad.mp3", 1))
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         if self.path.startswith("/ad"):
-            return self.send_file("audio/mpeg", DATA[:5 * BPS])
+            return self.send_file("audio/mpeg", DATA[:5 * BPS], paced=self.path.startswith("/adr"))
         plain = self.path.startswith("/plain")
         icy = self.headers.get("Icy-MetaData") == "1" and not plain
         self.send_response(200)
@@ -55,12 +69,16 @@ class Station(http.server.BaseHTTPRequestHandler):
                     toMeta = METAINT
             time.sleep(0.05)
 
-    def send_file(self, ctype, body):
+    def send_file(self, ctype, body, paced=False):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        step = BPS // 10 if paced else len(body)    # paced: in real time, as a slow server
+        for i in range(0, len(body), step):
+            self.wfile.write(body[i:i + step])
+            if paced:
+                time.sleep(0.1)
 
     def log_message(self, fmt, *args):
         print(self.address_string(), fmt % args, flush=True)

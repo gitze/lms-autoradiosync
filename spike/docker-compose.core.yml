@@ -1,0 +1,6 @@
+# Lyrion without AutoRadioSync (not even installed), for checks of core's own behaviour:
+#   docker compose -f docker-compose.yml -f docker-compose.core.yml up -d --build
+services:
+  lms:
+    volumes: !override
+      - ${LMS_CONFIG:-./.lms-config}:/config:rw
