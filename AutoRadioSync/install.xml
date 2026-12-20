@@ -13,6 +13,6 @@
 	<targetApplication>
 		<id>SqueezeCenter</id>
 		<minVersion>9.0</minVersion>
-		<maxVersion>*</maxVersion>
+		<maxVersion>9.*</maxVersion>
 	</targetApplication>
 </extensions>

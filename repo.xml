@@ -4,7 +4,7 @@
 		<title lang="EN">AutoRadioSync</title>
 	</details>
 	<plugins>
-		<plugin name="AutoRadioSync" version="1.0.0" minTarget="9.0" maxTarget="*">
+		<plugin name="AutoRadioSync" version="1.0.0" minTarget="9.0" maxTarget="9.*">
 			<title lang="EN">Auto Radio Sync</title>
 			<title lang="DE">Auto-Radio-Sync</title>
 			<desc lang="EN">Players playing the same radio station play in sync automatically. Pause, stop, volume and station changes stay per player.</desc>

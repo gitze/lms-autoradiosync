@@ -17,7 +17,7 @@ AutoRadioSync makes this invisible:
 
 ## Requirements
 
-- Lyrion Music Server 9.0 or newer
+- Lyrion Music Server 9 (9.0 or newer)
 - Squeezebox-protocol players: Squeezebox hardware (Touch, Radio, Boom, Classic, Transporter), squeezelite, piCorePlayer, SqueezeAMP
 - AirPlay speakers connected through the AirPlay bridge (squeeze2raop)
 - Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser, RadioNet and your favorites, the AAC and MP3 channels of Radio Paradise, and live stations of plugins such as SverigesRadio)
