@@ -44,7 +44,8 @@ sub _open {
 		request  => HTTP::Request->new(GET => $src),
 		onStream => sub {
 			my ($http, $dataref) = @_;
-			return 0 unless defined $$dataref;
+			# undef: the read would block (Async::HTTP reads right after the headers); returning 0 would end the stream (#39)
+			return 1 unless defined $$dataref;
 			if (!$self->{icy}) {
 				my $h = $http->response->headers;
 				# a file, not a live stream: core plays it, from the start (relays() cannot tell yet, see routing.t)

@@ -35,6 +35,8 @@ sub loadHandler        { my $c = $handlers{ $_[1] }; eval "use $c ()" if $c && $
 package Slim::Player::Squeezebox2;   sub playPoint { $_[0]->{pp} }
 package Slim::Player::Source;        sub playingSongIndex { 0 }
 package Slim::Music::Info;           sub isPlaylist { $_[0] =~ /\.m3u8?\b/ }    # PlayHLS registers m3u8 as a playlist type
+# as core's Schema::contentType: the track's type, else (none known yet) the type from the URL's suffix
+sub contentType { my $t = shift; $t->content_type // ($t->url =~ /\.(mp3|aac|ogg)$/ ? $1 : 'unk') }
 
 # core's own HTTP handler: what the player gets when the plugin stays out of the way
 package Slim::Player::Protocols::HTTP;

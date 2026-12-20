@@ -68,6 +68,18 @@ is play($H, $c->(), duration => 3600), 'direct', 'a podcast (has a duration): as
 is play($H, $c->(), type => 'aac'), 'relay', 'aac (ADTS) is relayed';
 is play($H, $c->(), type => 'ogg'), 'direct', 'ogg: as core';
 
+# the station after TuneIn's pre-roll ad: core does not scan a playlist's next stream, so its track has no
+# content type yet and core's Song::open takes the format from the URL (#39)
+is play($H, $c->(), url => 'http://radio.test/live.mp3', type => undef), 'relay', 'a playlist\'s unscanned next stream (format from its URL, as core) is relayed';
+
+subtest 'a stream the relay does not take says why in the log' => sub {
+	local $FakeLyrion::infolog = 1;
+	@FakeLyrion::info = ();
+	my $synced = $c->(); $synced->{synced} = 1;
+	play($H, $synced, type => 'ogg');
+	like $FakeLyrion::info[0], qr/^\Q${\ $synced->name }\E: http:\S+ not relayed: player in a sync group$/, 'player, URL and reason';
+};
+
 # core pipes what new() returns into the player's own transcoder (stream mode I), so a transcoding player can share the relay
 my $lame = { command => '[lame] --silent -q 9 -B 64 --mp3input - -', streamMode => 'I' };
 my $song = FakeLyrion::Song->new(url => 'http://radio.test/live' . ++$n);
@@ -124,6 +136,17 @@ for my $drop (['ends', onBody => ()], ['is reset', onError => 'Connection reset 
 		is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'relay', 'not marked as failed';
 	};
 }
+
+# Async::HTTP reads the body right after the headers; if no audio came with them, the non-blocking read
+# would block and it hands onStream undef (Scanner::Remote's parsers wait on). Not the end (#39)
+subtest 'a station whose first audio comes after its headers keeps playing through the relay' => sub {
+	my ($client, $s, $song) = relayed();
+	my $http = FakeLyrion::station_http();
+	$http->{response} = bless { headers => HTTP::Headers->new }, 'FakeLyrion::Response';
+	ok $http->{args}{onStream}->($http, \undef), 'Async::HTTP keeps reading';
+	is_deeply $client->{calls}, [], 'the player is not restarted';
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'relay', 'not marked as failed';
+};
 
 subtest 'a station that is still down when core retries: core keeps retrying through the relay' => sub {
 	my ($client, $s, $song) = relayed();
