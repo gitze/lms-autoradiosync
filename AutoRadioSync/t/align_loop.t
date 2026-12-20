@@ -23,6 +23,7 @@ sub pair {
 	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 400), 'icy-br' => 128);
 	$s1->{since} -= 10;    # ref is the older listener
 	FakeLyrion::drain($_) for $s1, $s2;
+	delete $_->{lead} for $s1, $s2;    # both have played for a while: their joins are done (see joined() for a join)
 	push @held, $s1, $s2;
 	return ($ref, $p, $s1, $s2);
 }
@@ -389,16 +390,83 @@ subtest 'only the first reading after a join is learnt, and never one of seconds
 	cmp_ok abs(lead($s1, $s2) - 0.3), '<', 0.005, 'not learnt: 0.3 s again';
 };
 
+# home: players join 5 s apart and each was corrected 7-11 s after its join; its first readings already agree
+# (spike: -412, -412, -412 ... and -101, -102, -102 ms from the first one on)
+subtest 'a joiner is corrected after its first two readings, if they agree' => sub {
+	my $p = FakeLyrion::Client->new('fast1');
+	my ($ref, $s1, $s2) = joined($p);
+	report($ref, 5.0);
+	for my $off (-0.145, -0.145) {
+		report($p, 5.0 + $s1->{startSec} - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 1, 'one correction after two readings';
+	is $p->{calls}[0][0], 'skip', 'behind: skip';
+	cmp_ok abs($p->{calls}[0][1] - 0.145), '<', 0.002, 'by their median';
+};
+
+subtest 'a joiner whose first reading is off is corrected once the next two agree' => sub {
+	my $p = FakeLyrion::Client->new('fast6');
+	my ($ref, $s1, $s2) = joined($p);
+	report($ref, 5.0);
+	for my $off (0.357, 0.042, 0.045) {    # spike: the first reading 0.3 s after the start was off
+		report($p, 5.0 + $s1->{startSec} - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 1, 'one correction after three readings';
+	is $p->{calls}[0][0], 'pause', 'ahead: pause';
+	cmp_ok abs($p->{calls}[0][1] - 0.0435), '<', 0.002, 'by the two that agree';
+};
+
+subtest 'a joiner whose readings disagree waits for the usual eight' => sub {
+	my $p = FakeLyrion::Client->new('fast2');
+	my ($ref, $s1, $s2) = joined($p);
+	report($ref, 5.0);
+	for my $off (-0.145, -0.090, -0.146) {    # neighbours 55 ms apart: no early correction
+		report($p, 5.0 + $s1->{startSec} - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is_deeply $p->{calls}, [], 'no correction yet';
+};
+
+subtest 'only a joiner is corrected early: later on a step needs the usual readings' => sub {
+	my $p = FakeLyrion::Client->new('fast3');
+	my ($ref, $s1, $s2) = joined($p);
+	lands($ref, $p, $s1, $s2, 0);    # landed in sync
+	report($p, 5.0 + $s1->{startSec} - $s2->{startSec} - 0.145);    # a stall later
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;
+	is_deeply $p->{calls}, [], 'no correction after three readings';
+};
+
+subtest 'a joiner seconds off failed to start and is not corrected early' => sub {
+	my $p = FakeLyrion::Client->new('fast4');
+	my ($ref, $s1, $s2) = joined($p);
+	report($ref, 20.0);
+	report($p, 20.0 + $s1->{startSec} - $s2->{startSec} - 4.4);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;
+	is_deeply $p->{calls}, [], 'no correction after three readings';
+};
+
+subtest 'a native joiner that lands over a second ahead is the one moved, not the reference' => sub {
+	my $p = FakeLyrion::Client->new('fast5');
+	my ($ref, $s1, $s2) = joined($p);
+	report($ref, 5.0);
+	report($p, 5.0 + $s1->{startSec} - $s2->{startSec} + 1.5);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;
+	is_deeply $ref->{calls}, [], 'the reference plays on';
+	is $p->{calls}[0][0], 'pause', 'the joiner waits';
+};
+
 # DENON switched on at home: 2.5 s behind (docs/adr/0001); the spike's bridge: 1.15 s
-subtest 'a join that missed by over a second is learnt once the loop trusts the offset (#41)' => sub {
+subtest 'a join that missed by over a second is learnt and fixed after two agreeing readings (#41)' => sub {
 	my $p = FakeLyrion::Client->new('learn7');
 	$p->{modelName} = 'RaopBridge';
 	my ($ref, $s1, $s2) = joined($p, 60);
 	report($ref, 20.0);
 	report($p, 20.0 + $s1->{startSec} - $s2->{startSec} - 1.2);
-	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
-	is $FakeLyrion::prefs{learn7}{startupCold}, undef, 'eight readings: not yet';
-	Plugins::AutoRadioSync::Plugin::_tick() for 9 .. 15;    # fifteen that agree, as for the correction
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is $FakeLyrion::prefs{learn7}{startupCold}, undef, 'one reading: not yet';
+	Plugins::AutoRadioSync::Plugin::_tick();
 	is $p->{calls}[0][0], 'skip', 'skipped';
 	(undef, $s1, $s2) = joined($p, 60);
 	cmp_ok abs(lead($s1, $s2) - 2.5), '<', 0.005, 'next idle join: 2.5 s ahead';
