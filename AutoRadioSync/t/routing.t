@@ -152,6 +152,17 @@ subtest 'a file (the server sends its length) plays directly before the player g
 	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... and now gets it from core';
 };
 
+# TuneIn's playlist can start with an ad (a file) before the station. Jumping to the entry rescans it,
+# and the ad comes back under a new URL each time: relayed and refused again, over and over (#35)
+subtest 'a file in a playlist entry (TuneIn pre-roll) restarts that same stream, without a rescan' => sub {
+	my ($client, $s, $song) = relayed();
+	$song->{playlist} = 1;
+	$client->{streamingSong} = $song;
+	FakeLyrion::feed(FakeLyrion::station_http(), "\xff\xfb\x90\x00" . "\x00" x 413, 'Content-Length' => 1_920_000);
+	is_deeply $client->{calls}, [['playlist', 'jump', '+0']], 'restarts the song it has (core then goes on to the playlist\'s next stream)';
+	is play($H, $client, url => $song->streamUrl, redir => $song->redir), 'direct', '... which now gets the ad from core';
+};
+
 subtest 'a closed station that reports its end later changes nothing' => sub {
 	my ($client, $s, $song) = relayed();
 	my $http = FakeLyrion::station_http();
