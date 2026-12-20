@@ -22,7 +22,7 @@ no warnings 'once';
 *main::DEBUGLOG = sub () { 0 };
 *main::WEBUI    = sub () { 0 };
 
-our (@http, %prefs, @titles, $infolog, @info, %playlists);
+our (@http, %prefs, @titles, $infolog, @info, %playlists, $others);
 
 package Slim::Plugin::Base;          sub initPlugin {}
 package Slim::Player::ProtocolHandlers;
@@ -130,7 +130,8 @@ sub outputBufferFullness { $_[0]{obf} // 44100 * 8 * 10 }    # bytes of decoded 
 sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }
 sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }
 sub execute          { push @{ $_[0]{calls} }, $_[1] }
-sub isPlaying        { $_[0]{paused} ? 0 : 1 }
+sub isPlaying        { $_[0]{paused} || $_[0]{stopped} ? 0 : 1 }
+sub isStopped        { $_[0]{stopped} }
 sub streamingSong    { $_[0]{streamingSong} }
 
 package FakeLyrion;
@@ -149,10 +150,23 @@ sub notify {
 	}
 }
 
+# the relay takes a player only where another one plays the station (#50): if none does, one already plays it
+# as core does (and is restarted to join), so the relay takes $client
+sub busy {
+	my ($song, $client) = @_;
+	return if Plugins::AutoRadioSync::HTTP::listened($song, $client);
+	my $other = FakeLyrion::Client->new('core-' . ++$FakeLyrion::others);
+	$other->{streamingSong} = $song;
+	Plugins::AutoRadioSync::HTTP->canDirectStreamSong($other, $song);
+	return $other;
+}
+
 # a player opens a live station the way Song::open does: through the plugin's handler for its scheme
 sub tune {
 	my ($url, $client) = @_;
-	return Plugins::AutoRadioSync::HTTP->new({ url => $url, client => $client, song => FakeLyrion::Song->new(url => $url) });
+	my $song = FakeLyrion::Song->new(url => $url);
+	busy($song, $client);
+	return Plugins::AutoRadioSync::HTTP->new({ url => $url, client => $client, song => $song });
 }
 
 # the station's HTTP connection opened by the plugin (latest)

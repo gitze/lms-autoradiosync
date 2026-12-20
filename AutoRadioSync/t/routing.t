@@ -29,6 +29,7 @@ my $n = 0;
 sub play {
 	my ($handler, $client, %song) = @_;
 	my $song = FakeLyrion::Song->new(url => 'http://radio.test/live' . ++$n, %song);
+	FakeLyrion::busy($song, $client);    # alone on it, a player plays it as core does (t/solo.t)
 	return 'direct' if $handler->canDirectStreamSong($client, $song);
 	my $s = $handler->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
 	return ref $s && $s->isa($RELAY) ? 'relay' : $s;
@@ -77,19 +78,23 @@ subtest 'a stream the relay does not take says why in the log' => sub {
 	@FakeLyrion::info = ();
 	my $synced = $c->(); $synced->{synced} = 1;
 	play($H, $synced, type => 'ogg');
-	like $FakeLyrion::info[0], qr/^\Q${\ $synced->name }\E: http:\S+ not relayed: player in a sync group$/, 'player, URL and reason';
+	like $FakeLyrion::info[-1], qr/^\Q${\ $synced->name }\E: http:\S+ not relayed: player in a sync group$/, 'player, URL and reason';
 };
 
 # core pipes what new() returns into the player's own transcoder (stream mode I), so a transcoding player can share the relay
 my $lame = { command => '[lame] --silent -q 9 -B 64 --mp3input - -', streamMode => 'I' };
 my $song = FakeLyrion::Song->new(url => 'http://radio.test/live' . ++$n);
-isa_ok $H->new({ url => $song->streamUrl, client => $c->(), song => $song, transcoder => $lame }), $RELAY,
+my $lamed = $c->();
+FakeLyrion::busy($song, $lamed);
+isa_ok $H->new({ url => $song->streamUrl, client => $lamed, song => $song, transcoder => $lame }), $RELAY,
 	'a player with a bitrate limit (transcoded by lame)';
 
 subtest 'players redirected to different servers of one station share a relay' => sub {
 	my @s = map {
 		my $song = FakeLyrion::Song->new(url => "http://node-$_.radio.test/live", redir => 'http://radio.test/lb');
-		$H->new({ url => $song->streamUrl, client => $c->(), song => $song, transcoder => { command => '-' } });
+		my $client = $c->();
+		FakeLyrion::busy($song, $client);
+		$H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
 	} 1, 2;
 	is $s[0]{station}, $s[1]{station}, 'one station';
 	is $s[0]{station}{url}, 'http://radio.test/lb', 'fetched from the URL the user chose';
@@ -101,6 +106,7 @@ subtest 'a player takes the entry of a playlist that others already get from the
 	my $tune = 'http://opml.radiotime.test/Tune.ashx?id=s' . ++$n;
 	my @entries = map { FakeLyrion::Song->new(url => "http://node-1.radio.test/$_", redir => "https://radio.test/$_$n", type => /aac/ ? 'aac' : 'mp3') } qw(aacp_96 mp3_128);
 	$FakeLyrion::playlists{$tune} = \@entries;
+	FakeLyrion::busy($entries[1], $c->());    # another player plays it as core does
 	# core's choice of entry, then getNextSong and Song::open
 	my $play = sub {
 		my ($client, $i) = @_;
@@ -130,6 +136,7 @@ subtest 'a player takes the entry of a playlist that others already get from the
 sub relayed {
 	my $client = $c->();
 	my $song = FakeLyrion::Song->new(url => 'http://node.radio.test/fail' . ++$n, redir => "http://radio.test/fail$n");
+	FakeLyrion::busy($song, $client);
 	my $s = $H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
 	return ($client, $s, $song);
 }
@@ -274,7 +281,9 @@ package Plugins::FakeRadio::ProtocolHandler {
 subtest 'a live station of a plugin on core HTTPS is relayed' => sub {
 	my $W = Plugins::AutoRadioSync::HTTP::wrap('Plugins::FakeRadio::ProtocolHandler');
 	my $song = FakeLyrion::Song->new(url => 'https://cdn.test/sr132.mp3?token=' . ++$n, track => 'fakeradio://live/132');
-	my $s = $W->new({ url => 'fakeradio://live/132', client => $c->(), song => $song, transcoder => { command => '-' } });
+	my $client = $c->();
+	FakeLyrion::busy($song, $client);
+	my $s = $W->new({ url => 'fakeradio://live/132', client => $client, song => $song, transcoder => { command => '-' } });
 	isa_ok $s, $RELAY;
 	is $s->{station}{url}, 'fakeradio://live/132', 'the station is the plugin URL, whatever it resolves to';
 	is FakeLyrion::station_http()->{args}{request}->uri, $song->streamUrl, '... fetched from the resolved stream';

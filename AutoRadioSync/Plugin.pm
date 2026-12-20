@@ -202,13 +202,16 @@ sub learn {
 
 sub startupPref { $_[0] ? 'startupCold' : 'startup' }
 
-# play after pause (core notifies 'playlist pause 0'): radio, no timeshift, so rejoin the others at once like a new listener
+# play after pause (core notifies 'playlist pause 0'): radio, no timeshift, so rejoin the others at once like a new listener;
+# a player paused while alone on the station, now others play it from the relay, joins them (#50)
 sub _onResume {
 	my $request = shift;
 	return if $request->getParam('_newvalue');
 	my $client = $request->client or return;
 	for my $station (Plugins::AutoRadioSync::Station->all) {
-		next unless $station->{listeners}{ $client->id } && keys %{ $station->{listeners} } > 1;
+		my $l = $station->{listeners};
+		next unless grep { $_ ne $client->id } keys %$l;
+		next unless $l->{ $client->id } || Plugins::AutoRadioSync::HTTP::solo($station->{url}, $client);
 		main::INFOLOG && $log->info($client->name . " resumes: rejoining $station->{url}");
 		restart($client);
 	}
