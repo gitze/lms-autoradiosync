@@ -69,6 +69,41 @@ sub relayed {
 
 sub new { my ($class, $args) = @_; relayed($args) || $class->SUPER::new($args) }
 
+# Song::getNextSong asks it once core has chosen a playlist's entry, before Song::open (core's HTTP has none)
+sub getNextTrack {
+	my ($class, $song, $ok) = @_;
+	eval { share($song) };    # the choice is not worth the radio
+	$ok->();
+}
+
+# TuneIn lists one station in several formats (aacp_96, mp3_128), and core plays the next entry on each play
+# after a stop (StreamingController::_StopGetNext, clonePlaylistSong): take the one others get from the relay (#48)
+sub share {
+	my $song   = shift;
+	my $client = $song->master;
+	return if ($song->isPlaylist || 0) != 1 || whyNot($client, $song) || listened($song, $client);
+	my $playlist = Slim::Schema->objectForUrl({ url => $song->_track->url, playlist => 1 }) or return;
+	my @core = ($song->_currentTrack, $song->_currentTrackHandler, $song->streamUrl);
+	for my $track ($playlist->tracks) {
+		next if $track == $core[0];
+		_entry($song, $track, Slim::Player::ProtocolHandlers->handlerForURL($track->url), $track->url);
+		next if whyNot($client, $song) || !listened($song, $client);
+		main::INFOLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->info($client->name . ': plays ' . $track->url . ' of the playlist, as others do');
+		return;
+	}
+	_entry($song, @core);
+}
+
+# other players get the song's stream from the relay
+sub listened {
+	my ($song, $client) = @_;
+	my $s = Plugins::AutoRadioSync::Station->find(Plugins::AutoRadioSync::ProtocolHandler::stationUrl($song, $song->streamUrl));
+	return $s && !$s->{closed} && grep { $_ ne $client->id && $s->{listeners}{$_} } keys %{ $s->{listeners} };
+}
+
+# as Song::_getNextPlaylistTrack sets an entry
+sub _entry { my $song = shift; $song->_currentTrack($_[0]); $song->_currentTrackHandler($_[1]); $song->streamUrl($_[2]) }
+
 # core re-evaluates only for its own class (a scan may have upgraded http to https)
 sub currentTrackHandler { Slim::Player::ProtocolHandlers->handlerForURL($_[2]->url) }
 

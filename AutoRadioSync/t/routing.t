@@ -95,6 +95,37 @@ subtest 'players redirected to different servers of one station share a relay' =
 	is $s[0]{station}{url}, 'http://radio.test/lb', 'fetched from the URL the user chose';
 };
 
+# TuneIn's Tune.ashx lists one station in several formats (aacp_96, mp3_128); core plays the next entry on each
+# play after a stop, and on the plugin's own restart (+0): StreamingController::_StopGetNext, clonePlaylistSong (#48)
+subtest 'a player takes the entry of a playlist that others already get from the relay' => sub {
+	my $tune = 'http://opml.radiotime.test/Tune.ashx?id=s' . ++$n;
+	my @entries = map { FakeLyrion::Song->new(url => "http://node-1.radio.test/$_", redir => "https://radio.test/$_$n", type => /aac/ ? 'aac' : 'mp3') } qw(aacp_96 mp3_128);
+	$FakeLyrion::playlists{$tune} = \@entries;
+	# core's choice of entry, then getNextSong and Song::open
+	my $play = sub {
+		my ($client, $i) = @_;
+		my $song = FakeLyrion::Song->new(track => $tune, url => $entries[$i]->url, playlist => 1, entry => $entries[$i], client => $client, handler => $H);
+		my $next;
+		$song->currentTrackHandler->getNextTrack($song, sub { $next = 1 }, sub { });
+		ok $next, 'core goes on to open it';
+		return ($song, $song->currentTrackHandler->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } }));
+	};
+
+	my ($first, $s1) = $play->($c->(), 1);
+	is $first->currentTrack, $entries[1], 'the first player keeps core\'s choice';
+	my ($second, $s2) = $play->($c->(), 0);
+	is $second->currentTrack, $entries[1], 'the next one plays the entry already relayed';
+	is $second->streamUrl, $entries[1]->url, '... from its URL';
+	is $s2->{station}, $s1->{station}, '... on the same station';
+
+	Plugins::AutoRadioSync::Plugin::fail($s1->{station}, 'connect timed out');
+	my ($third) = $play->($c->(), 0);
+	is $third->currentTrack, $entries[0], 'the shared one failed: the other entry plays';
+
+	delete $FakeLyrion::playlists{$tune};
+	$play->($c->(), 0);    # core goes on without the plugin's choice
+};
+
 # a relayed player and its stream
 sub relayed {
 	my $client = $c->();

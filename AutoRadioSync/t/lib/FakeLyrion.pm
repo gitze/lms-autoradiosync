@@ -13,7 +13,7 @@ BEGIN {
 	$INC{$_} = 1 for qw(
 		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
 		Slim/Utils/Log.pm Slim/Utils/Prefs.pm Slim/Utils/Timers.pm Slim/Networking/Async/HTTP.pm
-		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm Slim/Control/Request.pm Slim/Music/Info.pm
+		Slim/Player/Protocols/HTTP.pm Slim/Player/Protocols/HTTPS.pm Slim/Control/Request.pm Slim/Music/Info.pm Slim/Schema.pm
 	);
 }
 
@@ -22,7 +22,7 @@ no warnings 'once';
 *main::DEBUGLOG = sub () { 0 };
 *main::WEBUI    = sub () { 0 };
 
-our (@http, %prefs, @titles, $infolog, @info);
+our (@http, %prefs, @titles, $infolog, @info, %playlists);
 
 package Slim::Plugin::Base;          sub initPlugin {}
 package Slim::Player::ProtocolHandlers;
@@ -50,16 +50,24 @@ our @ISA = ('Slim::Player::Protocols::HTTP');
 
 package FakeLyrion::Song;
 sub new          { my ($c, %a) = @_; bless { duration => 0, type => 'mp3', %a }, $c }
-sub streamUrl    { $_[0]{url} }
+sub streamUrl    { $_[0]{url} = $_[1] if @_ > 1; $_[0]{url} }
 sub url          { $_[0]{track} // $_[0]{url} }    # the track's own URL; a plugin's scheme resolves to streamUrl
 sub duration     { $_[0]{duration} }
-sub currentTrack { $_[0] }
+sub currentTrack { $_[0]{entry} // $_[0] }    # the playlist entry it plays; else the song is its own track
+sub _track       { $_[0] }
+sub _currentTrack        { $_[0]{entry} = $_[1] if @_ > 1; $_[0]{entry} }
+sub _currentTrackHandler { $_[0]{handler} = $_[1] if @_ > 1; $_[0]{handler} }
+sub master       { $_[0]{client} }
 sub content_type { $_[0]{type} }
 sub redir        { $_[0]{redir} }
 sub isLive       { $_[0]{isLive} = $_[1] if @_ > 1; $_[0]{isLive} }
 sub isPlaylist   { $_[0]{playlist} }    # an entry that holds several streams (TuneIn's Tune.ashx)
 sub retryData    { $_[0]{retryData} }    # set while core retries a dropped stream
 sub currentTrackHandler { $_[0]{handler} // 'Slim::Player::Protocols::HTTP' }
+
+# a remote playlist (Tune.ashx) and its entries, by URL: $FakeLyrion::playlists{$url} = [tracks]
+package Slim::Schema;                sub objectForUrl { my $t = $FakeLyrion::playlists{ $_[1]{url} }; $t && bless { t => $t }, 'FakeLyrion::Playlist' }
+package FakeLyrion::Playlist;        sub tracks { @{ $_[0]{t} } }
 
 package Slim::Utils::Log;
 sub addLogCategory { bless {}, __PACKAGE__ }
