@@ -447,7 +447,7 @@ The start miss itself (spike −412 … +42 ms; home Echos and piCorePlayer −1
 
 A pause correction is silence of its own length (`gaps.py`: 50–180 ms for pauses of 47–180 ms). Since #52 a rejoin after pause/play, stop/play or a restart is corrected like a join, after about 3 s. Offsets over 1 s still wait for 15 readings: #53.
 
-**Core's sync tools.** Lyrion's `checkSync` (`StreamingController::_CheckSync`) uses the same two corrections (`pauseForInterval`, `skipAhead`), acts from 10 ms, and smooths play points by publishing one only when the newest is within 15 ms of the mean of the last 8 (`Player::publishPlayPoint`). There is no rate adjustment in slimproto or squeezelite. The one tool that fits is the timed start of a sync group (`startAt`, `strm u`): #51.
+**Core's sync tools.** Lyrion's `checkSync` (`StreamingController::_CheckSync`) uses the same two corrections (`pauseForInterval`, `skipAhead`), on each player's raw last play point once a second (the 8-point mean of `Player::publishPlayPoint` is only for players without accurate play points: SB1, SliMP3, SoftSqueeze). It takes the player furthest behind as the reference and pauses the others, from `minSyncAdjust` (default 30 ms) on: a faster clock runs up to 30 ms ahead, and the group slowly falls behind live. There is no rate adjustment in slimproto or squeezelite. The one tool that fits is the timed start of a sync group (`startAt`, `strm u`): #51.
 
 ## Next
 
