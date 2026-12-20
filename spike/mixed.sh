@@ -39,6 +39,11 @@ stall() {    # a player stops taking audio for a while
 }
 rstall() { ev "station stall $1 s"; freeze radio python3 radio.py "$1"; }
 rdown() { ev "station down $1 s"; $C exec -T radio touch /tmp/down; sleep "$1"; $C exec -T radio rm /tmp/down; ev "station back"; }
+at_once() {    # at_once <station> <player>...: all start at the same moment (a bare `wait` would wait for track.py)
+	local s=$1 pids=(); shift
+	for x in "$@"; do lms ${ID[$x]} playlist play "$(url $s)" & pids+=($!); done
+	wait "${pids[@]}"
+}
 stopall() { for n in "${!ID[@]}"; do lms ${ID[$n]} stop; done; }
 
 : > out/$tag.events; : > out/$tag.status
@@ -89,7 +94,7 @@ for r in $(seq "$rounds"); do
 	stop air2; settle 45
 	stop spike2; settle 60                   # spike1 alone on the relay: back to direct
 	stop spike1; settle 10
-	ev "all four at once"; for n in spike1 spike2 air1 air2; do lms ${ID[$n]} playlist play $A & done; wait; settle 60
+	ev "all four at once"; at_once A spike1 spike2 air1 air2; settle 60
 	stopall; settle 10
 done
 
@@ -113,7 +118,7 @@ while [ "$(date +%s)" -lt $end ]; do
 	11) rstall $((2 + RANDOM % 10)) ;;
 	12) rdown $((3 + RANDOM % 20)) ;;
 	13) power $m $((3 + RANDOM % 20)) ;;
-	14) ev "burst: all four play $s"; for x in "${recs[@]}"; do lms ${ID[$x]} playlist play "$(url $s)" & done; wait ;;
+	14) ev "burst: all four play $s"; at_once $s "${recs[@]}" ;;
 	15) play $n $s; sleep $((RANDOM % 3)); play $m $s ;;
 	esac
 	settle $((15 + RANDOM % 60))
