@@ -50,13 +50,13 @@ Afterwards both stayed within a few ms of the native players (DENON −2 ms, 1-W
 ## Considered options
 
 - **Coarse mode for UPnP/Chromecast** ("same start point, no fine correction"): rejected. The relay decides which byte a player gets first, but the renderer's unknown buffer decides when it plays it. The play point is too coarse to see offsets under about 1–2 s, and the only correction left is a restart. The result would still be an audible echo between rooms, and every restart costs the listener seconds of silence.
-- **Start lead learned per player** from its first correction: rejected, see the measurements above (switching on and station changes need different leads).
+- **Start lead learned per player** from its first correction, one value: rejected, see the measurements above (switching on and station changes need different leads). Since #41 it is learnt twice per player, see Consequences.
 - **Keep all bridges out**, as in the first version: rejected for AirPlay, because the bridge behaves like a squeezelite towards Lyrion and the spike shows it syncing.
 
 ## Consequences
 
 - AirPlay bridge players take part from the next stream start, unless excluded on their player settings page.
-- An AirPlay bridge player whose *Start Delay* is 0 (Lyrion's default) gets the bridge's default `read_ahead`, 1 s, as extra start lead (`startByte`), so users need not set it. A *Start Delay* the user sets is taken as it is. A different `read_ahead` is corrected by the loop.
+- An AirPlay bridge player whose *Start Delay* is 0 (Lyrion's default) gets the bridge's default `read_ahead`, 1 s, as extra start lead (`startByte`), so users need not set it. A *Start Delay* the user sets is taken as it is. A different `read_ahead` is corrected by the loop. From #41 that is only the first join's lead: each player learns its start-up from the loop's first offset after its joins (half of each new one), one value for a join less than 30 s after it last played (squeeze2raop's `idle_timeout`: the speaker is still connected) and one for a join after longer (the bridge sets up the AirPlay session first). 1-Wohnzimmer at home landed −397 … −636 ms on six such joins.
 - *Player Audio Delay* is still tuned per speaker if needed, as for Lyrion sync groups with AirPlay.
 - The reference is a native player whenever one listens (`reference()`): a bridge that is still off at its start must not pull the others along. That happened on the real server when an AirPlay player became the reference after a restart: the others were paused by about 1 s.
 - If real speakers show trouble, add `RaopBridge` back to the exclusion in `relays()`; nothing else depends on it.

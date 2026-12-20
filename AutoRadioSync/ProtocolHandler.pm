@@ -25,6 +25,8 @@ sub stationUrl {
 	return ($track && $track->can('redir') && $track->redir) || $url;
 }
 
+our %lastRead;    # client id => when it last read a relay stream: it has played since
+
 sub new {
 	my ($class, $args) = @_;
 	my $client  = $args->{client};
@@ -32,12 +34,15 @@ sub new {
 	my $station = Plugins::AutoRadioSync::Station->get($url, $url =~ m{^https?://}i ? $url : $args->{song}->streamUrl);
 
 	my $self = bless Symbol::gensym(), $class;
-	my ($pos, $joins) = Plugins::AutoRadioSync::Plugin::startByte($station, $client);
+	my $cold = Time::HiRes::time() - ($lastRead{ $client->id } || 0) > Plugins::AutoRadioSync::Plugin::IDLE();
+	my ($pos, $joins, $lead) = Plugins::AutoRadioSync::Plugin::startByte($station, $client, $cold);
 	%$self = (
 		station => $station,
 		client  => $client,
 		pos     => $pos,
 		joins   => $joins,    # logged on the first read: C-3PO's probe opens a stream and closes it unread (#29)
+		lead    => $lead,     # learnt from on the first offset the loop measures (#41)
+		cold    => $cold,
 		since   => Time::HiRes::time(),
 	);
 
@@ -63,6 +68,7 @@ sub sysread {
 	my $s    = $self->{station};
 
 	return 0 if $s->{closed};    # the station dropped: end of stream
+	$lastRead{ $self->{client}->id } = Time::HiRes::time();
 	$self->{pos} = $s->{base} if $self->{pos} < $s->{base};    # fell out of the buffer
 
 	if (!defined $self->{start}) {

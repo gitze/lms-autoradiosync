@@ -310,4 +310,96 @@ subtest 'a step in the offset (a short stall) is corrected in one go, not by the
 	cmp_ok abs($p->{calls}[0][1] - 0.382), '<', 0.005, 'by the new offset, 382 ms';
 };
 
+# $p joins a station another player has played for 2 s, as in t/relay.t; returns the reference and both streams.
+# It played just before (a station change, a resume), or with $idle s ago
+sub joined {
+	my ($p, $idle) = @_;
+	no warnings "once"; $Plugins::AutoRadioSync::ProtocolHandler::lastRead{ $p->id } = Time::HiRes::time() - ($idle // 0);
+	my $url = 'http://radio.test/join' . ++$n;
+	my $ref = FakeLyrion::Client->new("jref$n");
+	my $s1 = FakeLyrion::tune($url, $ref);
+	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 400), 'icy-br' => 128);
+	FakeLyrion::drain($s1);
+	report($ref, 2.0);
+	my $s2 = FakeLyrion::tune($url, $p);
+	FakeLyrion::drain($s2);
+	push @held, $s1, $s2;
+	return ($ref, $s1, $s2);
+}
+
+# the loop's readings of a joiner that plays $off s from its reference (negative: behind)
+sub lands {
+	my ($ref, $p, $s1, $s2, $off) = @_;
+	report($ref, 5.0);
+	report($p, 5.0 + $s1->{startSec} - $s2->{startSec} + $off);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+}
+
+# how far ahead of its reference a player starts
+sub lead { my ($s1, $s2) = @_; $s2->{joins} - Plugins::AutoRadioSync::Plugin::position($s1) }
+
+# #41: a player's start-up time is its own (AirPlay bridge ~1.7 s, piCorePlayer ~0.4 s) and the same from join to join
+subtest 'a player starts as far ahead as its last join showed it needs (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn1');
+	my ($ref, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 0.3), '<', 0.005, 'first join: 0.3 s ahead';
+	lands($ref, $p, $s1, $s2, -0.200);
+	is $p->{calls}[0][0], 'skip', 'landed 200 ms behind: skipped';
+
+	(undef, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 0.5), '<', 0.005, 'next join: 0.5 s ahead';
+};
+
+subtest 'an AirPlay bridge learns its start-up too, from its read-ahead (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn2');
+	$p->{modelName} = 'RaopBridge';
+	my ($ref, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 1.3), '<', 0.005, 'first join: lead + read-ahead';
+	lands($ref, $p, $s1, $s2, -0.636);    # 1-Wohnzimmer at home
+
+	(undef, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 1.936), '<', 0.005, 'next join: 1.936 s ahead';
+};
+
+subtest 'later joins move the learnt start-up halfway: one slow start does not swing it (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn3');
+	my ($ref, $s1, $s2) = joined($p);
+	lands($ref, $p, $s1, $s2, -0.200);    # learnt 0.5 s
+	($ref, $s1, $s2) = joined($p);
+	lands($ref, $p, $s1, $s2, +0.100);    # started 100 ms early this time
+	(undef, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 0.45), '<', 0.005, 'halfway: 0.45 s ahead';
+};
+
+subtest 'only the first reading after a join is learnt, and never a large offset (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn4');
+	my ($ref, $s1, $s2) = joined($p);
+	lands($ref, $p, $s1, $s2, -0.010);    # landed fine: nothing to correct, still learnt
+	is_deeply $p->{calls}, [], 'no correction';
+	lands($ref, $p, $s1, $s2, -0.300);    # a stall later on is no start-up
+	(undef, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 0.31), '<', 0.005, 'learnt from the first reading only: 0.31 s';
+
+	my $q = FakeLyrion::Client->new('learn5');
+	($ref, $s1, $s2) = joined($q);
+	report($ref, 20.0);
+	report($q, 20.0 + $s1->{startSec} - $s2->{startSec} - 15);    # 15 s behind: no start-up, something went wrong
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	(undef, $s1, $s2) = joined($q);
+	cmp_ok abs(lead($s1, $s2) - 0.3), '<', 0.005, 'not learnt: 0.3 s again';
+};
+
+# an AirPlay bridge that was idle sets up its speaker's session first (docs/adr/0001): 1-Wohnzimmer at home
+subtest 'a join after the player was idle is learnt apart from one straight after it played (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn6');
+	$p->{modelName} = 'RaopBridge';
+	my ($ref, $s1, $s2) = joined($p, 60);
+	lands($ref, $p, $s1, $s2, -0.421);    # switched on: learnt 1.721 s for idle starts
+
+	(undef, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 1.3), '<', 0.005, 'played just before: lead + read-ahead, as before';
+	(undef, $s1, $s2) = joined($p, 60);
+	cmp_ok abs(lead($s1, $s2) - 1.721), '<', 0.005, 'idle again: 1.721 s ahead';
+};
+
 done_testing;
