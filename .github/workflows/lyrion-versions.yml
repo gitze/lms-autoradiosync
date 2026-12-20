@@ -1,0 +1,83 @@
+name: Lyrion versions
+
+# spike/check.sh against Lyrion images from Docker Hub: latest, the newest patch of each
+# minor from install.xml's minVersion on, and dev. A failing released tag opens or updates
+# one issue per tag; a failing dev only fails the run.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "One image tag to check (empty: all)"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tags
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$TAG" ]; then
+            echo "tags=$(jq -cn --arg t "$TAG" '[$t]')" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          min=$(sed -n 's:.*<minVersion>\(.*\)</minVersion>.*:\1:p' AutoRadioSync/install.xml)
+          url='https://hub.docker.com/v2/repositories/lmscommunity/lyrionmusicserver/tags?page_size=100'
+          while [ "$url" != null ]; do
+            curl -fsS "$url" > page.json
+            jq -r '.results[].name' page.json >> all.txt
+            url=$(jq -r .next page.json)
+          done
+          { echo latest
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' all.txt | sort -V | awk -F. -v min="$min" '
+              BEGIN { split(min, m, ".") }
+              $1 > m[1] || ($1 == m[1] && $2 >= m[2]) { last[$1 "." $2] = $0 }
+              END { for (k in last) print last[k] }' | sort -V
+            echo dev
+          } > tags.txt
+          cat tags.txt
+          echo "tags=$(jq -Rsc 'split("\n") | map(select(length > 0))' tags.txt)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: tags
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.tags.outputs.tags) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: spike/check.sh "${{ matrix.tag }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ matrix.tag }}
+          path: |
+            spike/check-out/${{ matrix.tag }}/*.txt
+            spike/check-out/${{ matrix.tag }}/*.log
+      - if: failure() && matrix.tag != 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.tag }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Checks fail on Lyrion $TAG"
+          # shellcheck disable=SC2016  # the backticks are a Markdown code fence
+          body=$(printf 'spike/check.sh %s failed: %s\n\n```\n%s\n```\n' "$TAG" "$RUN" "$(cat "spike/check-out/$TAG/result.txt" 2>/dev/null)")
+          n=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "$body"
+          else
+            gh issue create --title "$title" --label needs-triage --body "$body"
+          fi
