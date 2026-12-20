@@ -9,3 +9,10 @@ services:
     mac_address: 02:42:ac:14:00:99    # squeeze2raop derives the bridges' player ids from it: stable across restarts
     environment:
       REC: spike1 spike2 air1 air2
+  air2:
+    build: { context: ., dockerfile: airplay/Dockerfile }
+    depends_on: [players]
+    entrypoint: ["/usr/local/bin/air2-start.sh"]
+    restart: on-failure    # until the players container's PulseAudio is up
+    hostname: mixair2
+    mac_address: 02:42:ac:14:00:9a
