@@ -1,0 +1,11 @@
+# Mixed setup: spike1, spike2 (squeezelite) and air1, air2 (AirPlay through squeeze2raop), all four recorded
+# (players/track.py), plus EXTRA unrecorded squeezelite players; second station http://radio:8000/two.mp3.
+# EXTRA=2 docker compose -f docker-compose.yml -f docker-compose.load.yml -f docker-compose.mix.yml up -d --build
+services:
+  players:
+    build: { context: ., dockerfile: airplay/Dockerfile }
+    entrypoint: ["/usr/local/bin/mix-start.sh"]
+    hostname: mixplayers
+    mac_address: 02:42:ac:14:00:99    # squeeze2raop derives the bridges' player ids from it: stable across restarts
+    environment:
+      REC: spike1 spike2 air1 air2

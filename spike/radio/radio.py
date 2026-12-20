@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local test station for drop-out tests: http://radio:8000/live.mp3 (MP3 128k CBR, ICY).
 http://radio:8000/plain.mp3 is the same without any ICY header or metadata.
+http://radio:8000/two.mp3 is a second station: as live.mp3, 150 s further on in the noise, its own name and titles.
 http://radio:8000/preroll.m3u is a TuneIn-like playlist: a 5 s on-demand ad (Content-Length; its URL changes with every fetch, as TuneIn's), then live.mp3 (#35).
 http://radio:8000/preroll-redirect.m3u is the same, but the ad's first fetch (Lyrion's scan) gets a redirect 2 s late,
 later ones (the player) the ad in real time (#47).
@@ -43,18 +44,18 @@ class Station(http.server.BaseHTTPRequestHandler):
             return self.end_headers()
         if self.path.startswith("/ad"):
             return self.send_file("audio/mpeg", DATA[:5 * BPS], paced=self.path.startswith("/adr"))
-        plain = self.path.startswith("/plain")
+        plain, two = self.path.startswith("/plain"), self.path.startswith("/two")
         icy = self.headers.get("Icy-MetaData") == "1" and not plain
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
         if not plain:
             self.send_header("icy-br", "128")
-            self.send_header("icy-name", "Spike test radio")
+            self.send_header("icy-name", "Spike test radio 2" if two else "Spike test radio")
         if icy:
             self.send_header("icy-metaint", str(METAINT))
         self.end_headers()
 
-        pos = int(time.time() * BPS) % len(DATA)
+        pos = (int(time.time() * BPS) + (150 * BPS if two else 0)) % len(DATA)
         t0, sent, toMeta = time.time(), 0, METAINT
         while True:
             due = BURST + int((time.time() - t0) * BPS) - sent
@@ -63,7 +64,7 @@ class Station(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(DATA[pos:pos + n])
                 pos, sent, due, toMeta = (pos + n) % len(DATA), sent + n, due - n, toMeta - n
                 if icy and toMeta == 0:
-                    meta = f"StreamTitle='Spike - minute {int(time.time() // 60) % 60}';".encode()
+                    meta = f"StreamTitle='{"Two" if two else "Spike"} - minute {int(time.time() // 60) % 60}';".encode()
                     meta += b"\0" * (-len(meta) % 16)
                     self.wfile.write(bytes([len(meta) // 16]) + meta)
                     toMeta = METAINT
