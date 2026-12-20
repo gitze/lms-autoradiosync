@@ -8,7 +8,7 @@ Core does not keep players in sync by being clever about each player type. It re
 
 1. **One stream, the same bytes for everyone.** The server fetches the station once and hands every chunk to every player in the group, so all players hold exactly the same audio from the same first byte.
 2. **A common start time in each player's own clock.** All players buffer with autostart off; once the last one has its buffer, the server sends each the same wall-clock moment, translated into that player's clock (`strm u` with jiffies). Since they all start at byte 0 of the same audio at the same moment, they are in sync from the first sample.
-3. **A small, generic correction loop.** About once a second it compares where each player is and pauses the ones that are ahead for a few milliseconds. Every player type only has to implement four calls: report its play point, start at a time, pause for an interval, skip ahead.
+3. **A small, generic correction loop.** About once a second it compares where each player is and lets the ones that are behind skip a few milliseconds forward to the one furthest ahead. Every player type only has to implement four calls: report its play point, start at a time, pause for an interval, skip ahead.
 
 The "works across all player types" part comes from that small interface: a Squeezebox, squeezelite, SqueezePlay and the AirPlay bridge all implement it properly. The UPnP and Chromecast bridges don't (they ignore the timed start, the short pause and the skip), so core cannot keep them in sync either.
 
@@ -31,12 +31,12 @@ Each player sends status (`STAT`) with its jiffies. On every one, core computes 
 
 - **Play point** of each player: `statusTime − elapsed` = the time this stream "apparently started" (`Squeezebox2.pm:1072-1091`), plus the player's `playDelay` (`:511`). For squeezelite, SB2/3, Touch, Radio and Boom it is the **raw last STAT**, no averaging (`needsWeightedPlayPoint` is 0, `Squeezebox.pm:47`). Only SB1, SLIMP3, SoftSqueeze and SqueezeSlave get a mean of 8 readings that must agree within 15 ms (`Player.pm:998-1028`).
 - **All or nothing:** if any player with `maintainSync` has no play point, or one older than 3 s, the round is skipped (`:499-522`).
-- **Reference = the player furthest behind** (`:535-548`). The loop picks the most-behind player that cannot skip; every modern player can, so in practice it is simply the most-behind one.
-- **Correction:** every player ahead of the reference gets `pauseForInterval(delta)`: it plays delta ms of silence (`:571-580`; squeezelite `slimproto.c:306-320`, `output.c:85-96`). `skipAhead` is only used for a player *behind* a reference that cannot skip (SB1, SLIMP3), so a modern group never skips.
-- **Thresholds:** nothing below 10 ms or the player's `minSyncAdjust` (default 30 ms, `Player.pm:67`), nothing above 10 s (`:480-483`, `:557-563`). After a pause the next check waits that much longer (`:579`).
+- **Reference = the player furthest ahead** (`:535-548`). The players are sorted from most behind to most ahead, and the loop walks up from the most-behind one until it finds one that cannot skip. Every modern player can skip, so the walk ends at the last one: the player furthest ahead.
+- **Correction:** every player behind the reference gets `skipAhead(delta)`: it drops delta ms of audio from its output buffer (`:564-570`; squeezelite `slimproto.c:322-331`, `output.c:69-83`). `pauseForInterval` (delta ms of silence, `:571-580`, `output.c:85-96`) is only used for players ahead of a reference that cannot skip (SB1, SLIMP3). So a group of modern players only ever skips; the spike's sync group logged `resync: skipAhead 15 … 26ms` right after its start.
+- **Thresholds:** nothing below 10 ms or the player's `minSyncAdjust` (default 30 ms, `Player.pm:67`), nothing above 10 s (`:480-483`, `:557-563`). After a skip the next check waits 1 s longer (`:569`), after a pause that pause longer (`:579`).
 - **Underrun:** if any member runs dry (`STMo`), the whole group pauses, rebuffers and resumes with a common start time (`:231-237`, `_Rebuffer :1659-1671`, `_Resume :1620-1656`, which shifts each player's start by how far it had played past the pause point).
 
-Consequences: a player whose clock runs fast creeps ahead until it is 30 ms off, then pauses 30 ms: a sawtooth of up to `minSyncAdjust`. Because only pauses are used, the group as a whole slides later over time. With files nobody notices; with radio the group slowly falls further behind live (the server-side connection absorbs it).
+Consequences: a player whose clock runs slow falls behind until it is 30 ms off, then skips 30 ms: a sawtooth of up to `minSyncAdjust`. The group follows the fastest clock; every skip takes a little audio out of the lagging player's buffer, which the shared stream refills. Nothing ever waits, so the group never slides behind live.
 
 ## 3. Why it works across player types
 
@@ -52,33 +52,44 @@ LMS-Groups (philippe44) adds a virtual "group player" with no audio of its own (
 
 ## 4. What core does badly (for live radio)
 
-- **A join interrupts everyone.** `sync` on a playing group restarts the stream for the whole group (`StreamingController.pm:1956-1960` → `_JumpToTime(restartIfNoSeek)` → stop, reopen the station, everyone buffers again, `:1092-1142`): a few seconds of silence for those already listening. There is no mid-stream join; with `noRestart` the new player stays silent on a live stream.
+- **A join interrupts everyone.** `sync` on a playing group restarts the stream for the whole group (`StreamingController.pm:1956-1960` → `_JumpToTime(restartIfNoSeek)` → stop, reopen the station, everyone buffers again, `:1092-1142`): silence for those already listening, 1.2 s in the spike. There is no mid-stream join; with `noRestart` the new player stays silent on a live stream.
 - **Everything is shared:** playlist, pause, stop, station change, and volume if `syncVolume` is on. Pausing one room pauses all.
 - **One player's problem is everyone's problem:** an underrun on one member pauses and rebuffers the whole group; the slowest member's queue throttles the shared stream.
-- **Only pauses:** the group drifts later; with radio, further behind live.
-- **Raw play points:** one noisy reading above 30 ms triggers a pause. On the home Echos play points scatter by about ±20 ms, so the default 30 ms mostly hides that.
+- **Raw play points:** one noisy reading above 30 ms triggers a skip. On the home Echos play points scatter by about ±20 ms, so the default 30 ms mostly hides that.
 - **UPnP and Cast bridges** are not kept in sync (see above).
+
+## Measured (spike, 2026-12-20)
+
+Local Docker spike (project `spikecore`), Lyrion 9.1.1 with the plugin, two squeezelite players on the spike's test station (`http://radio:8000/live.mp3`), `measure.py` 6 × 10 s per case, every reading quality 1.00. Both players share one host clock, so this says nothing about drift.
+
+| Case | Offset | Silence for the player already playing | New player audible after |
+|---|---|---|---|
+| Core group, cold start | +0.1 ms | – | – |
+| Core group, second player joins (2 runs) | −0.2 / +2.5 ms | **1.25 / 1.23 s** | ~1.4 s |
+| ARS, second player joins (2 runs) | +4.6 / +0.6 ms, the same 2 min later | **none** | ~0.4 s |
+
+Core corrected once after each start (`skipAhead` 15–26 ms). ARS started the joiner 75 and 104 ms off (learnt start-up 0.38 / 0.43 s) and removed that with one skip about 9 s later (it waits for 8 readings). Joining the core group also took the playing player off the ARS relay ("player in a sync group") and restarted it directly.
 
 ## 5. AutoRadioSync compared
 
 AutoRadioSync (ARS) uses the same per-player primitives and settings, but no sync group. Each station is fetched once into a ring buffer (`AutoRadioSync/Station.pm`) and served to every player through the plugin's protocol handler (`ProtocolHandler.pm`), each from its own byte position.
 
 - **Start:** a joining player gets the stream from the byte the others will be playing when it has started up: the reference listener's position plus its start-up time, learnt per player from its earlier joins (`Plugin.pm:165-201`). It starts on its own (autostart) when it holds its buffer threshold; no `startAt`.
-- **Staying together:** once a second (`Plugin.pm:217-311`) it asks every listener for a fresh status, takes the raw play point like core (`:126-145`), keeps the last 8 to 15 offsets per player and acts on the median, only from 20 ms and when it stands out from that player's noise, over 1 s only after 15 agreeing readings (`:237-260`). The reference is the oldest native listener (`:151-161`), not the most-behind one. A player ahead pauses, a player behind skips (no more than its output buffer holds), beyond 10 s it restarts its stream (`Align.pm:82-88`, `Plugin.pm:270-303`). If the reference itself stalled, the reference is moved forward instead of everyone following it back (`:262-268`).
+- **Staying together:** once a second (`Plugin.pm:217-311`) it asks every listener for a fresh status, takes the raw play point like core (`:126-145`), keeps the last 8 to 15 offsets per player and acts on the median, only from 20 ms and when it stands out from that player's noise, over 1 s only after 15 agreeing readings (`:237-260`). The reference is the oldest native listener (`:151-161`), not the one furthest ahead. A player ahead pauses, a player behind skips (no more than its output buffer holds), beyond 10 s it restarts its stream (`Align.pm:82-88`, `Plugin.pm:270-303`). If the reference itself stalled, the reference is moved forward instead of everyone following it back (`:262-268`).
 
 | | Lyrion sync group | AutoRadioSync |
 |---|---|---|
 | Source | one connection per group, chunks copied to every player | one connection per station, ring buffer, each player reads at its own byte offset |
 | Start | all buffer with autostart off, then one `startAt` in each player's clock | start byte = reference position + learnt start-up time; player autostarts; the loop removes the rest |
-| Join while playing | restarts the stream for the whole group: seconds of silence for everyone | silent for the others; the new player starts at the others' position |
-| Keeping in step | every ~1 s, raw last play point, most-behind player is the reference, others pause | every 1 s, median of 8 readings plus noise test, oldest native player is the reference, ahead pauses, behind skips, > 10 s restart |
-| Drift over time | only pauses: group slides behind live | pause and skip: group stays near its distance behind live (`bufferSecs` + 3.5 s) |
+| Join while playing | restarts the stream for the whole group: silence for everyone (1.2 s in the spike, longer with a real station's connect) | silent for the others; the new player starts at the others' position |
+| Keeping in step | every ~1 s, raw last play point, the player furthest ahead is the reference, the others skip forward to it | every 1 s, median of 8 readings plus noise test, oldest native player is the reference, ahead pauses, behind skips, > 10 s restart |
+| Drift over time | the lagging players skip: the group follows the fastest clock | pause and skip: group stays near its distance behind live (`bufferSecs` + 3.5 s) |
 | One player stalls | whole group pauses and rebuffers | only that player is corrected |
 | Pause / resume | group-wide; resume with a common start time | per player; resume rejoins the station's current position (radio, no timeshift) |
 | Stop, volume, station | group-wide (volume only with `syncVolume`) | per player |
 | Player types | anything implementing the interface; AirPlay bridge fully; UPnP/Cast start together but are never corrected | Squeezebox protocol and AirPlay bridge; UPnP/Cast play directly, unsynced (they ignore the corrections anyway) |
 | Per-player settings | `playDelay`, `startDelay`, `packetLatency`, `minSyncAdjust`, `maintainSync` | the same, plus learnt start-up times |
-| Accuracy (spike, two squeezelite, shared clock) | +0.4 ms from the start (spike/README.md, baseline) | joins +1 … +25 ms for the first seconds, then −2 … +3 ms (spike/README.md, relay results) |
+| Accuracy (spike, two squeezelite, shared clock) | −0.2 … +2.5 ms, after one skip of 15–26 ms right after the start | first offset after a join −75 … −104 ms, one skip, then +0.6 … +4.6 ms |
 | Costs | server proxies the stream; slowest member throttles | server proxies and keeps 60 s of each station in memory; a timer per second; more code (learning, noise filter, restart paths) |
 
 The main difference in one line: **core gets the start right and corrects little; ARS gets the start roughly right and corrects early.** Core can do that because it controls the start of every player at once. ARS has to join a player into audio that is already playing, without touching the others, so it cannot wait for everybody.
@@ -86,10 +97,10 @@ The main difference in one line: **core gets the start right and corrects little
 ## 6. What ARS could adopt
 
 1. **A timed start for joiners (`strm u` with a time) instead of guessing the start-up time** (#51). Give the joiner the stream with autostart off, wait for its `STMl`, then send `startAt` for the moment the reference will play the joiner's first byte (the station position it starts at, minus the reference's position, plus now), minus its `playDelay`/`startDelay`. That is exactly core's `_syncStart` for one player.
-   - Benefit: the first offset would be close to 0 instead of today's per-join spread (−86 … +124 ms on the Echos, ±33 ms on the pCP, notes for #41), so no audible correction right after a join; no learnt start-up times; for the AirPlay bridge squeeze2raop turns it into an exact AirPlay start time. The same works for resume after pause.
+   - Benefit: the first offset would be close to core's (one 15–26 ms skip after the start in the spike, from the output delay squeezelite does not count at `startAt`) instead of today's per-join spread (−86 … +124 ms on the Echos, ±33 ms on the pCP, notes for #41), so no audible correction right after a join; no learnt start-up times; for the AirPlay bridge squeeze2raop turns it into an exact AirPlay start time. The same works for resume after pause.
    - Cost: core starts an unsynced player with autostart on (`paused` only for groups or fade-in, `StreamingController.pm:1265-1269`), so the plugin has to get autostart off without changing core, e.g. a `strm p` right after the stream opens and `strm u` with the time once `STMl` arrives, or another hook. Needs a spike first. The joiner must hold enough audio before its start time; ARS already checks that (`startByte`'s on-time test).
    - Risk: core's state machine sees an unexpected pause and buffer-ready on a single player; if the `strm u` gets lost the player stays silent (needs a timeout that falls back to autostart). Medium.
-2. **Keep core's direction rule out.** Core's "most-behind is the reference, the others only pause" would let a radio group slide behind live and run out of the ring buffer (seen in #7). ARS's pause-or-skip is right for radio. Not an issue.
+2. **Keep core's direction rule out.** Core's "the player furthest ahead is the reference, the others skip" never pauses anyone, but the group follows whoever runs fastest or got ahead by a wrong reading, and with radio it creeps towards the live edge and loses its margin against station stalls. ARS keeps a fixed reference (oldest native listener) at a fixed distance behind live and moves the others to it; that is right for radio. Not an issue.
 3. **Clock offsets:** nothing to adopt; ARS already uses core's play points, which include `jiffiesEpoch` and `packetLatency`.
 4. **UPnP/Cast bridges:** core can't keep them in sync either, so the direct fallback costs nothing in accuracy. Not an issue.
 
