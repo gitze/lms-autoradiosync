@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- A player alone on a station plays it as without the plugin: directly where it can, without the extra 3.5 s delay and without load on the server. The relay takes over when a second player tunes in: the first one goes quiet once for 1 to 1.5 seconds and then plays in step with it. When it is left alone again, it goes back to playing directly the same way.
+- A player alone on a station plays it as without the plugin: directly where it can, without the extra 3.5 s delay and without load on the server. When a second player tunes in to the same station, the plugin takes over: the first one goes quiet once for 1 to 1.5 seconds and then plays in step with it. When it is left alone again, it goes back to playing directly the same way.
 - The settings page shows a player alone on a station as *direct stream*.
 - The 3.5 s extra delay now applies only while two or more players share a station.
+- A player that tunes in, or plays again after a pause, is brought in step about 3 seconds after it starts, instead of about 9.
+- Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
 
 ## 1.0.0
 
