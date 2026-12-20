@@ -27,7 +27,7 @@ sub play {
 	my $song = $client->{streamingSong} = FakeLyrion::Song->new(url => $url, client => $client, %song);
 	delete $client->{stopped};
 	return 'direct' if $H->canDirectStreamSong($client, $song);
-	my $s = $H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
+	my $s = $H->new({ url => $song->currentTrack->url, client => $client, song => $song, transcoder => { command => '-' } });    # as Song::open
 	return 'core' unless ref $s && $s->isa($RELAY);
 	push @held, $s;
 	return $s;
@@ -149,6 +149,21 @@ subtest 'a paused first player joins when it plays again' => sub {
 	isa_ok replay($a), $RELAY, '... and joins';
 	play(player(), $url);
 	is_deeply $a->{calls}, [], 'a third player does not restart it again';
+};
+
+# After a direct stream core keeps the URL the player got (a load balancer's host, a token) as the song's streamUrl,
+# and a resume or restart opens the same song again; Song::open hands the handler the track's URL (#50, home server)
+subtest 'players resumed on a station whose stream URL differs per request: one station' => sub {
+	my $station = station();
+	my @p = (player(), player(), player());
+	my $open = sub { my ($c, $i) = @_; play($c, "http://node-$i.radio.test/christmas?_art=token$i", track => $station) };
+	is $open->($p[0], 1), 'direct', 'the first one alone, as core plays it';
+	my $s2 = $open->($p[1], 2);
+	isa_ok $s2, $RELAY, 'the second one 2.5 s later';
+	is $s2->{station}{url}, $station, '... on the station by its URL';
+	is_deeply $p[0]{calls}, [['playlist', 'jump', 0]], 'the first one joins it';
+	isa_ok $open->($p[2], 3), $RELAY, 'the third one';
+	isa_ok $open->($p[0], 4), $RELAY, 'the first one on its restart';
 };
 
 # TuneIn's Tune.ashx lists one station in several formats; each counts as the station (#48)
