@@ -4,7 +4,7 @@ For people who want to work on AutoRadioSync themselves. What the plugin does fo
 
 ## Current state
 
-Beta 0.9: the station relay from DESIGN.md runs on a real server with Squeezebox-protocol players and AirPlay bridge players and keeps them within a few milliseconds. What is planned for 0.9 and 1.0 is in the [milestones](https://github.com/gitze/lms-autoradiosync/milestones). Design decisions that were open for discussion are in `docs/adr/`. The first idea (v1, Lyrion sync groups) was dropped; it is still in the git history (commit `2001c5d`).
+Version 1.0: the station relay from DESIGN.md runs on a real server with Squeezebox-protocol players and AirPlay bridge players and keeps them within a few milliseconds. It is checked against Lyrion 9.0, 9.1 and 9.2 (see Checks against Lyrion versions). What is planned next is in the [milestones](https://github.com/gitze/lms-autoradiosync/milestones). Design decisions that were open for discussion are in `docs/adr/`. The first idea (v1, Lyrion sync groups) was dropped; it is still in the git history (commit `2001c5d`).
 
 ## Repository layout
 
@@ -86,7 +86,7 @@ The design was checked against the `public/9.0` branch of [LMS-Community/slimser
 ## Releasing
 
 1. Set the new version in `AutoRadioSync/install.xml` and add a section `## <version>` to `CHANGELOG.md`; commit both to `main`.
-2. Tag that commit `v<version>` (e.g. `v0.9.0`) and push the tag.
+2. Tag that commit `v<version>` (e.g. `v1.0.0`) and push the tag.
 
 The workflow `.github/workflows/release.yml` then stops if `install.xml` has another version, zips `AutoRadioSync/` without `t/`, attaches the zip to a GitHub release (marked as a prerelease for 0.x versions) with the CHANGELOG section as notes, and sets version, url and sha in `repo.xml` on `main`. Lyrion installations that added the raw `repo.xml` as a repository offer the update.
 
