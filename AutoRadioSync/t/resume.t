@@ -33,6 +33,14 @@ subtest 'play after pause with others listening: restart at their position' => s
 	is_deeply $x->{calls}, [], 'the other player is left alone';
 };
 
+# jumping to its index rescans TuneIn's Tune.ashx, and the ad comes back under a new URL (#40)
+subtest 'play after pause on a playlist entry (TuneIn): restart the same stream, without a rescan' => sub {
+	my ($x, $y) = listeners(2);
+	$y->{streamingSong} = FakeLyrion::Song->new(url => 'http://radio.test/station', playlist => 1);
+	FakeLyrion::notify($y, 'playlist', 'pause', 0);
+	is_deeply $y->{calls}, [['playlist', 'jump', '+0']], 'restarts the song it has';
+};
+
 # core's rebuffer after an output underrun pauses the player without a notification; only its resume is notified
 subtest 'back from a rebuffer with others listening: restart at their position' => sub {
 	my ($x, $y) = listeners(2);

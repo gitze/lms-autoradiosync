@@ -69,6 +69,16 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
 
+# jumping to its index rescans TuneIn's Tune.ashx, and the ad comes back under a new URL (#40)
+subtest 'a player far behind on a playlist entry (TuneIn) restarts the same stream, without a rescan' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	$p->{streamingSong} = FakeLyrion::Song->new(url => 'http://radio.test/station', playlist => 1);
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} - 15);    # 15 s behind
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p->{calls}, [['playlist', 'jump', '+0']], 'restarts the song it has';
+};
+
 subtest 'a reference that stalled catches up; the other player is not held back' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
