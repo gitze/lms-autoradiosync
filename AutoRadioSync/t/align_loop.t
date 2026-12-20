@@ -313,14 +313,14 @@ subtest 'a step in the offset (a short stall) is corrected in one go, not by the
 # $p joins a station another player has played for 2 s, as in t/relay.t; returns the reference and both streams.
 # It played just before (a station change, a resume), or with $idle s ago
 sub joined {
-	my ($p, $idle) = @_;
+	my ($p, $idle, $at) = @_;
 	no warnings "once"; $Plugins::AutoRadioSync::ProtocolHandler::lastRead{ $p->id } = Time::HiRes::time() - ($idle // 0);
 	my $url = 'http://radio.test/join' . ++$n;
 	my $ref = FakeLyrion::Client->new("jref$n");
 	my $s1 = FakeLyrion::tune($url, $ref);
 	FakeLyrion::feed(FakeLyrion::station_http(), join('', map { FakeLyrion::frame($_) } 1 .. 400), 'icy-br' => 128);
 	FakeLyrion::drain($s1);
-	report($ref, 2.0);
+	report($ref, $at // 2.0);    # the station holds 400 frames, 10.4 s
 	my $s2 = FakeLyrion::tune($url, $p);
 	FakeLyrion::drain($s2);
 	push @held, $s1, $s2;
@@ -415,6 +415,24 @@ subtest 'a join after the player was idle is learnt apart from one straight afte
 	cmp_ok abs(lead($s1, $s2) - 1.3), '<', 0.005, 'played just before: lead + read-ahead, as before';
 	(undef, $s1, $s2) = joined($p, 60);
 	cmp_ok abs(lead($s1, $s2) - 1.721), '<', 0.005, 'idle again: 1.721 s ahead';
+};
+
+# spike: a bridge needs ~4.5 s of audio before it plays; with the others 3.3 s behind live it landed 1.15 s
+# behind whatever its lead. Learning from that pushed its lead to 5.3 s, still 1.12 s behind
+subtest 'a join without the data to start on time is not learnt from (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn8');
+	my ($ref, $s1, $s2) = joined($p, 0, 8.0);    # 2.1 s ahead of live after its lead: under bufferSecs (3 s)
+	lands($ref, $p, $s1, $s2, -0.200);
+	is $p->{calls}[0][0], 'skip', 'skipped';
+	(undef, $s1, $s2) = joined($p);
+	cmp_ok abs(lead($s1, $s2) - 0.3), '<', 0.005, 'not learnt: 0.3 s again';
+
+	my $b = FakeLyrion::Client->new('learn9');
+	$b->{modelName} = 'RaopBridge';
+	($ref, $s1, $s2) = joined($b, 0, 5.0);    # 4.1 s ahead after 1.3 s: enough for a squeezelite, not for a bridge
+	lands($ref, $b, $s1, $s2, -0.500);    # as 1-Wohnzimmer at home
+	(undef, $s1, $s2) = joined($b);
+	cmp_ok abs(lead($s1, $s2) - 1.3), '<', 0.005, 'bridge not learnt: 1.3 s again';
 };
 
 done_testing;

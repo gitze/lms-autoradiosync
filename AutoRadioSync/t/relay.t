@@ -196,7 +196,7 @@ subtest 'a listener that joins after the buffer trimmed at a fractional rate get
 	my $s2 = FakeLyrion::tune($url, FakeLyrion::Client->new('tr2'));
 	my $audio = FakeLyrion::drain($s2);
 	is substr($audio, 0, 4), pack('C4', 0xFF, 0xFA, 0x90, 0x64), 'gets audio, starting with a frame header';
-	cmp_ok abs($st->liveTime - 4 - $s2->{startSec}), '<', 0.03, 'starts 4 s behind live';
+	cmp_ok abs($st->liveTime - 6.5 - $s2->{startSec}), '<', 0.03, 'starts 6.5 s behind live';
 	is $st->{base}, int $st->{base}, 'base is a whole byte count';
 };
 
@@ -226,10 +226,10 @@ subtest 'a listener without others starts with headroom behind the live edge' =>
 	FakeLyrion::feed(FakeLyrion::station_http(), $frames->(1 .. 400), 'icy-br' => 128);    # 166800 bytes
 	$first->close;    # station stays open for a while without listeners
 
-	# bufferSecs 3 + 1 s = 64000 bytes behind 166800: byte 102800 is inside frame 247,
-	# so the first whole frame is frame 248
+	# bufferSecs 3 + 1 s, + 2.5 s so an AirPlay bridge joining it later has the audio to start in time (#41):
+	# 400 frames are 10.449 s, 6.5 s behind that is byte 63041 (15963.3 bytes/s), inside frame 152: starts on 153
 	my $audio = FakeLyrion::drain(FakeLyrion::tune($url, FakeLyrion::Client->new('h2')));
-	is ord substr($audio, 4, 1), 248, 'starts 4 s behind live, on a frame';
+	is ord substr($audio, 4, 1), 153, 'starts 6.5 s behind live, on a frame';
 };
 
 # C-3PO (#27) copies Song::open on every newsong: it opens a second stream for a playing player and closes it at once

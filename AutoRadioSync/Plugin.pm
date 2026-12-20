@@ -27,6 +27,8 @@ use constant LEAD       => 0.3;    # start-up time of a new player until its fir
 use constant AIRPLAY_READ_AHEAD => 1.0;    # squeeze2raop's default read_ahead (s), the same for a bridge
 use constant LEARN      => 0.5;    # a join moves the learnt start-up this far towards what it showed (#41)
 use constant MAX_MISS   => 3.0;    # a join that missed by more did not start up slowly, it failed (DENON switched on: 2.5 s)
+use constant BRIDGE_NEEDS => 1.5;  # audio (s) squeeze2raop holds before it plays, beyond the buffer threshold: 4.3-4.6 s in all (spike)
+use constant JOIN_ROOM  => 2.5;    # a bridge joins 1.3 s ahead of the first listener and needs bufferSecs + BRIDGE_NEEDS from there
 use constant IDLE       => 30;     # a player that played less long ago starts warm: squeeze2raop keeps the speaker's AirPlay session this long
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
@@ -158,15 +160,16 @@ sub reference {
 	return;
 }
 
-# where a new listener starts: just ahead of the others, or at the live edge;
-# and the station time it joins the others at and how far ahead that is, if it has any to follow
+# where a new listener starts: just ahead of the others, or at the live edge; and the station time it joins
+# the others at, if it has any to follow, and how far ahead that is, if it has the audio to start in time
 sub startByte {
 	my ($station, $client, $cold) = @_;
 	my (undef, $pos) = reference($station, $client);
 
-	# nobody to follow: start bufferSecs + 1 s behind live, so short station stalls don't run it dry
+	# nobody to follow: start bufferSecs + 1 s behind live, so short station stalls don't run it dry, and JOIN_ROOM more
 	if (!defined $pos) {
-		return $station->byteAt($station->liveTime - (($prefs->get('bufferSecs') || 3) + 1)) // $station->{base};
+		my $behind = ($prefs->get('bufferSecs') || 3) + 1 + JOIN_ROOM;
+		return $station->byteAt($station->liveTime - $behind) // $station->{base};
 	}
 
 	# its start-up time as its earlier joins showed it (learn), else a guess: like a sync group's start, a player
@@ -179,7 +182,11 @@ sub startByte {
 		$delay ||= AIRPLAY_READ_AHEAD if ($client->modelName || '') eq 'RaopBridge';
 		$lead = LEAD + $delay;
 	}
-	return ($station->byteAt($pos + $lead) // $station->{total}, $pos + $lead, $lead);
+	# a player starts once it holds its buffer threshold (core: bufferSecs of audio), the spike's AirPlay bridge 1.5 s
+	# more. With less ahead of it, it waits for the live edge and lands where that puts it, whatever its lead (#41)
+	my $need = ($prefs->get('bufferSecs') || 3) + (($client->modelName || '') eq 'RaopBridge' ? BRIDGE_NEEDS : 0);
+	my $onTime = $station->liveTime - ($pos + $lead) >= $need;
+	return ($station->byteAt($pos + $lead) // $station->{total}, $pos + $lead, $onTime ? $lead : undef);
 }
 
 # the loop's first offset of a player after it joined with $lead: its start-up took that much more or less (#41)
