@@ -6,6 +6,7 @@
 - The settings page shows a player alone on a station as *direct stream*.
 - The 3.5 s extra delay now applies only while two or more players share a station.
 - A player that tunes in, or plays again after a pause, is brought in step about 3 seconds after it starts, instead of about 9.
+- A player that falls more than a second behind (a short network or CPU hiccup) is back in step after about 5 seconds, instead of about 15.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
 
 ## 1.0.0

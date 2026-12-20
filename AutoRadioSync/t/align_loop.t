@@ -66,7 +66,7 @@ subtest 'a player far behind (e.g. back from pause) restarts at the others posit
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
 	report($p, 20.0 - $s2->{startSec} - 15);    # 15 s behind
-	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;    # large offsets must hold for 15 s
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 4;    # large offsets must hold for 4 readings
 	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream';
 };
 
@@ -188,12 +188,57 @@ subtest 'readings that disagree are not acted on' => sub {
 	is_deeply $p->{calls}, [], 'no correction';
 };
 
-subtest 'a large offset that lasts only a few seconds is not acted on' => sub {
+subtest 'a large offset is not acted on before four readings agree' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);
-	report($p, 20.0 - $s2->{startSec} - 4.4);    # seen in the spike: bursts of agreeing but wrong play points
-	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
-	is_deeply $p->{calls}, [], 'no skip';
+	report($p, 20.0 - $s2->{startSec} - 2.2);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 3;
+	is_deeply $p->{calls}, [], 'no skip after three';
+};
+
+# #53: a player that stalled 2.5 s reads about -2.2 s from the first reading after the stall on (spike)
+subtest 'a large offset is corrected once four readings in a row agree' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	for my $off (0.001, -0.002, 0.000, -2.214, -2.205, -2.221, -2.210) {
+		report($p, 20.0 - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	is $p->{calls}[0][0], 'skip', 'behind: skip';
+	cmp_ok abs($p->{calls}[0][1] - 2.212), '<', 0.005, 'by their median';
+};
+
+# squeezelite's elapsed runs on through a stall and then jumps back (#33): one wrong reading
+subtest 'a single wrong reading among them holds a large correction back' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	for my $off (-2.214, -2.205, 0.000, -2.210, -2.212, -2.208) {
+		report($p, 20.0 - $s2->{startSec} + $off);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is_deeply $p->{calls}, [], 'no correction while the wrong one is among the last four';
+	report($p, 20.0 - $s2->{startSec} - 2.209);
+	Plugins::AutoRadioSync::Plugin::_tick();
+	is scalar @{ $p->{calls} }, 1, 'then one, on four that agree';
+};
+
+subtest 'a player restarted far behind is a joiner again: corrected after two agreeing readings (#52)' => sub {
+	my ($ref, $p, $s1, $s2) = pair();
+	my $url = "http://radio.test/loop$n";
+	report($ref, 5.0);    # the station holds 400 frames, 10.4 s: the new stream starts in it
+	report($p, 5.0 - $s2->{startSec} - 12);    # a 12 s stall
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 4;
+	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart';
+	my $s3 = FakeLyrion::tune($url, $p);    # its new stream
+	FakeLyrion::drain($s3);
+	push @held, $s3;
+	for (1 .. 2) {
+		report($p, 5.0 + $s1->{startSec} - $s3->{startSec} - 0.070);
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is scalar @{ $p->{calls} }, 2, 'a second correction after two readings';
+	is $p->{calls}[1][0], 'skip', 'behind: skip';
 };
 
 subtest 'noise around zero, as from real TECHO5 players, is not corrected' => sub {
