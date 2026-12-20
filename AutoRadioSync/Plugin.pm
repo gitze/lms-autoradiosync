@@ -33,7 +33,9 @@ use constant AGREE      => 0.030;  # large offsets: readings must lie within thi
 use constant LARGE      => 1.0;    # offsets above this (s) ...
 use constant AGREE_LARGE => 15;    # ... need this many agreeing readings
 use constant FAILED_FOR => 600;    # play a station that failed in the relay directly for this long
-use constant MIN_OUTPUT => 44100 * 4 / 2;    # 0.5 s of 16-bit stereo in the player's output buffer
+use constant MIN_OUTPUT => 44100 * 4 / 2;    # bytes in the player's output buffer: 0.25 s (8 bytes a frame, see OUTPUT_RATE)
+use constant OUTPUT_RATE => 48000 * 8;      # output buffer bytes a second: 8 a frame (squeezelite, SqueezePlay); 48 kHz errs on the safe side
+use constant KEEP       => 0.5;    # audio (s) a skip leaves in the player's output buffer
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.autoradiosync',
@@ -231,6 +233,13 @@ sub _tick {
 
 			my $act = Plugins::AutoRadioSync::Align::correction($delta, ($prefs->client($client)->get('minSyncAdjust') || 0) / 1000) or next;
 			my ($what, $secs) = @$act;
+			if ($what eq 'skip') {
+				# squeezelite drops a skip from its output buffer at once and forgets what is not there yet: a larger
+				# skip empties it, an audible gap (#37). Skip what it holds; the rest on a later tick
+				my $max = ($client->outputBufferFullness || 0) / OUTPUT_RATE - KEEP;
+				next if $max < Plugins::AutoRadioSync::Align::MIN_ADJUST;
+				$secs = $max if $secs > $max;
+			}
 
 			@$seen = ();
 			$who->{corrections}++;

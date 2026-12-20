@@ -80,6 +80,31 @@ subtest 'a reference that stalled catches up; the other player is not held back'
 	cmp_ok abs($ref->{calls}[0][1] - 5), '<', 0.005, 'by 5 s';
 };
 
+subtest 'a skip never asks for more than the player holds; the rest comes later (#37)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} - 5);    # 5 s behind
+	$p->{obf} = 44100 * 8 * 3;    # 3 s left in its output buffer (squeezelite: 8 bytes a frame)
+	my $behind = 5;
+	for (1 .. 4) {    # time passes between rounds
+		$s2->{settle} = 0;
+		Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+		last if @{ $p->{calls} } < $_;    # no new correction
+		$behind -= $p->{calls}[-1][1];
+		report($p, 20.0 - $s2->{startSec} - $behind);    # it skipped that far
+	}
+	ok @{ $p->{calls} } > 1, 'in several skips';
+	is_deeply [grep { $_->[0] ne 'skip' || $_->[1] > 3 - 0.5 } @{ $p->{calls} }], [], 'each leaves 0.5 s in the buffer';
+	cmp_ok abs($behind), '<', 0.005, 'together 5 s';
+
+	my ($ref2, $p2, undef, $s4) = pair();
+	report($ref2, 20.0);
+	report($p2, 20.0 - $s4->{startSec} - 5);
+	$p2->{obf} = 44100 * 8 * 0.4;    # too little to skip anything: wait for more
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is_deeply $p2->{calls}, [], 'no skip';
+};
+
 subtest 'a reference far behind restarts at the other players position' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 20.0);

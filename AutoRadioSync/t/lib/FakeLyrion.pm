@@ -116,7 +116,7 @@ sub requestStatus   { }
 sub model           { $_[0]{model} // 'squeezelite' }
 sub modelName       { $_[0]{modelName} // 'SqueezeLite' }
 sub isSynced        { $_[0]{synced} }
-sub outputBufferFullness { $_[0]{obf} // 1_000_000 }    # bytes of decoded audio waiting
+sub outputBufferFullness { $_[0]{obf} // 44100 * 8 * 10 }    # bytes of decoded audio waiting: squeezelite's full output buffer, 10 s
 sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }
 sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }
 sub execute          { push @{ $_[0]{calls} }, $_[1] }
