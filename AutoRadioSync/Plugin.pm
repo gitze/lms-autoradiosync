@@ -26,6 +26,7 @@ use constant TICK       => 1.0;
 use constant LEAD       => 0.3;    # start-up time of a new player until its first join shows its own; the loop removes the rest
 use constant AIRPLAY_READ_AHEAD => 1.0;    # squeeze2raop's default read_ahead (s), the same for a bridge
 use constant LEARN      => 0.5;    # a join moves the learnt start-up this far towards what it showed (#41)
+use constant MAX_MISS   => 3.0;    # a join that missed by more did not start up slowly, it failed (DENON switched on: 2.5 s)
 use constant IDLE       => 30;     # a player that played less long ago starts warm: squeeze2raop keeps the speaker's AirPlay session this long
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
@@ -237,9 +238,6 @@ sub _tick {
 			my @s = sort { $a <=> $b } @w;
 			my $delta = ($s[ AVG_N / 2 - 1 ] + $s[ AVG_N / 2 ]) / 2;    # median: after a step (a stall) the new level, where the mean takes only part of it
 			$l->{offset} = $delta;    # shown on the admin page
-			# the first offset after a join is how far its start-up missed; a large one is a stall or bad readings
-			my $lead = delete $l->{lead};
-			learn($client, $lead, $delta, $l->{cold}) if defined $lead && abs($mean) <= LARGE;
 			if (abs($mean) > LARGE) {
 				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
 				next unless @$seen == AGREE_LARGE;
@@ -247,7 +245,10 @@ sub _tick {
 				next if $d[-1] - $d[0] > AGREE;
 				$delta = $d[ @d / 2 ];
 			}
-			else {
+			# the first offset after a join is how far its start-up missed; seconds more are a failed start, no start-up
+			my $lead = delete $l->{lead};
+			learn($client, $lead, $delta, $l->{cold}) if defined $lead && abs($delta) <= MAX_MISS;
+			if (abs($mean) <= LARGE) {
 				next if abs($delta) < ACT || abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
 			}
 

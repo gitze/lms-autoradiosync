@@ -371,7 +371,7 @@ subtest 'later joins move the learnt start-up halfway: one slow start does not s
 	cmp_ok abs(lead($s1, $s2) - 0.45), '<', 0.005, 'halfway: 0.45 s ahead';
 };
 
-subtest 'only the first reading after a join is learnt, and never a large offset (#41)' => sub {
+subtest 'only the first reading after a join is learnt, and never one of seconds (#41)' => sub {
 	my $p = FakeLyrion::Client->new('learn4');
 	my ($ref, $s1, $s2) = joined($p);
 	lands($ref, $p, $s1, $s2, -0.010);    # landed fine: nothing to correct, still learnt
@@ -387,6 +387,21 @@ subtest 'only the first reading after a join is learnt, and never a large offset
 	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
 	(undef, $s1, $s2) = joined($q);
 	cmp_ok abs(lead($s1, $s2) - 0.3), '<', 0.005, 'not learnt: 0.3 s again';
+};
+
+# DENON switched on at home: 2.5 s behind (docs/adr/0001); the spike's bridge: 1.15 s
+subtest 'a join that missed by over a second is learnt once the loop trusts the offset (#41)' => sub {
+	my $p = FakeLyrion::Client->new('learn7');
+	$p->{modelName} = 'RaopBridge';
+	my ($ref, $s1, $s2) = joined($p, 60);
+	report($ref, 20.0);
+	report($p, 20.0 + $s1->{startSec} - $s2->{startSec} - 1.2);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+	is $FakeLyrion::prefs{learn7}{startupCold}, undef, 'eight readings: not yet';
+	Plugins::AutoRadioSync::Plugin::_tick() for 9 .. 15;    # fifteen that agree, as for the correction
+	is $p->{calls}[0][0], 'skip', 'skipped';
+	(undef, $s1, $s2) = joined($p, 60);
+	cmp_ok abs(lead($s1, $s2) - 2.5), '<', 0.005, 'next idle join: 2.5 s ahead';
 };
 
 # an AirPlay bridge that was idle sets up its speaker's session first (docs/adr/0001): 1-Wohnzimmer at home
