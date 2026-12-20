@@ -103,12 +103,15 @@ sub fail {
 	$station->close;    # its streams end (ProtocolHandler::sysread)
 	return if $retry;
 	$failed{ $station->{url} } = Time::HiRes::time();
-	for my $client (@clients) {
-		# an entry of several streams (TuneIn: an ad, then the station) restarts the same Song ('+0': core's restart);
-		# a jump to its index rescans it, and TuneIn's ad comes back under a new URL each time (#35)
-		my $song = $client->streamingSong;
-		$client->execute(['playlist', 'jump', $song && $song->isPlaylist ? '+0' : Slim::Player::Source::playingSongIndex($client)]);
-	}
+	restart($_) for @clients;
+}
+
+# reopen a player's stream. An entry of several streams (TuneIn: an ad, then the station) restarts the same Song
+# ('+0': core's restart); a jump to its index rescans it, and TuneIn's ad comes back under a new URL each time (#35, #40)
+sub restart {
+	my $client = shift;
+	my $song   = $client->streamingSong;
+	$client->execute(['playlist', 'jump', $song && $song->isPlaylist ? '+0' : Slim::Player::Source::playingSongIndex($client)]);
 }
 
 sub getDisplayName { 'PLUGIN_AUTORADIOSYNC' }
@@ -178,7 +181,7 @@ sub _onResume {
 	for my $station (Plugins::AutoRadioSync::Station->all) {
 		next unless $station->{listeners}{ $client->id } && keys %{ $station->{listeners} } > 1;
 		main::INFOLOG && $log->info($client->name . " resumes: rejoining $station->{url}");
-		$client->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($client)]);
+		restart($client);
 	}
 }
 
@@ -263,7 +266,7 @@ sub _tick {
 			}
 			else {
 				# too far off to skip or pause (e.g. back from a long pause): reopen its stream, which starts at the others' position
-				$client->execute(['playlist', 'jump', Slim::Player::Source::playingSongIndex($client)]);
+				restart($client);
 				$l->{settle} = $now + SETTLE;
 			}
 
