@@ -515,6 +515,24 @@ A joiner buffers with autostart off and is started (`startAt`, `strm u`) at the 
 - **Core's state machine:** Lyrion shows the joiner playing while it waits and after its start; pause, play (a timed join again), a station change and stop work as usual. Autostart off comes from a fade-in under a second (`StreamingController::_Stream`, the same in 9.0.0, 9.1 and 9.2.0); the start time never got lost (no "has not started at its start time" in any run).
 - A first listener (alone it plays directly, #50) still starts as Lyrion starts it.
 
+## Lyrion alone: pre-roll bugs in core (2026-12-20, #47, #49)
+
+Lyrion with no AutoRadioSync installed at all (`docker compose -f docker-compose.yml -f docker-compose.core.yml up -d --build`), 9.1.2 and the 9.2.0 nightly, on ars-spike. `core-preroll.py <one|two|pause> <url> <runs> [gap]` plays a pre-roll playlist and counts the bad outcomes; each run gets a new playlist URL (`?run=`), since core keeps a scanned playlist. Drafts of the bug reports: `docs/upstream/`.
+
+| Case | 9.1.2 | 9.2.0 |
+|---|---|---|
+| TuneIn s6814, one player: stops after the ad | 4 of 40 | 2 of 40 |
+| `preroll-redirect.m3u` (ad's scan redirected 2 s late), one player: stops | 10 of 10 | 10 of 10 |
+| `preroll.m3u`, one player: stops | 0 of 20 | 0 of 20 |
+| `preroll.m3u`, two players, the second 0.2 s later: the first stops | 7 of 10 | 10 of 10 |
+| same, 0.5 s later / at the same moment | 0 / 0 of 10 | 0 / 0 of 10 |
+| TuneIn s6814, two players, the second 0.3 s later: both stop | 3 of 10 | 1 of 10 |
+| `preroll.m3u`, pause at 4.4–5.3 s, resume 1.5 s later: silent or stuck | 14 of 24 | 11 of 24 |
+
+- **#47** is core's: the ad's scan ends after playback started, at a redirected URL; core swaps the entry and `getNextEntry` no longer finds the playing one. `/preroll-redirect.m3u` forces that order (redirect only for the first fetch, then the ad in real time, so the player is still loading it at the swap).
+- **Two players** share core's one playlist object per URL; a second scan with new ad URLs replaces the first player's entries. It needs the second start while the first player still loads its ad: at the very same moment both pick from the second list, 0.5 s later the first already has its next entry.
+- **#49** is core's too, and has two outcomes. A track start that arrives while paused sets PLAYING again (`_Playing`). Inside the pause's 0.31 s fade, the fade callback then never sends the pause: the player plays on at volume 0 ("silent"; `core-preroll.py` checks the recorded audio). After the fade the player stays paused at time 0 ("stuck"). Pauses after 4.85 s: 22 of 24 bad.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
