@@ -6,25 +6,24 @@ First public release. Install it from the plugin repository (see the [README](ht
 
 What it does:
 
-- Players that play the same live radio station play in sync, without grouping. The station is fetched once and relayed to every player.
-- Pause, stop, volume, power and station changes stay per player. Pause, then play brings a player back in step.
-- A player that tunes in later joins without a gap for the others.
-- Settings page: active stations with their players, each player's offset from the reference and its number of corrections, and a checkbox per player to take it out of sync. The same switch is on each player's settings page.
+- Players that play the same live radio station play in sync, without grouping them. The plugin fetches the station once and passes it on to every player.
+- Pause, stop, volume, power and station changes stay per player. After a pause, play brings the player back in step with the others.
+- A player that tunes in later joins the others without interrupting them.
+- Settings page: the stations playing right now, their players, how far each player is off and how often it was corrected, and a checkbox per player to leave it out. The same checkbox is on each player's own settings page.
 
 Players and stations:
 
 - Squeezebox hardware, squeezelite, piCorePlayer, SqueezeAMP, and AirPlay speakers through the AirPlay bridge.
-- MP3 and AAC stations over HTTP/HTTPS, including live stations of plugins with their own URL scheme. If a station drops out, Lyrion retries it as for any radio station, and the players resume together.
-- Players Lyrion transcodes for take part, about 25 to 40 ms late (correct it with *Player Audio Delay*).
-- Not synced, but play as before: UPnP/DLNA and Chromecast bridges, players grouped in Lyrion, HLS/DASH stations and plugins that fetch the stream themselves.
-- Lyrion 9.0 or newer; tested on 9.0, 9.1 and the 9.2 development build (#19, #42). New Lyrion versions are checked every week (#45).
+- MP3 and AAC stations over HTTP or HTTPS, including TuneIn and the live stations of other plugins. If a station drops out, Lyrion reconnects as usual and the players carry on together.
+- A player that Lyrion converts the stream for (for example with a bitrate limit) takes part, but sounds about 25 to 40 ms later. *Player Audio Delay* in its settings corrects that.
+- These play as before, without sync: UPnP/DLNA and Chromecast bridges, players you grouped in Lyrion, HLS/DASH stations, and plugins that fetch the stream themselves.
+- Needs Lyrion 9.0 or newer. Tested on 9.0, 9.1 and the 9.2 development version; new Lyrion versions are tested every week.
 
-Behaviour worth knowing:
+Good to know:
 
-- Players play `bufferSecs` + 3.5 s behind live (6.5 s with Lyrion's default buffer), about 3.5 s more than without the plugin. That leaves room for short station stalls and for an AirPlay bridge to start in time.
-- Each player's start-up time is learnt from its joins, so later joins land closer to the others (#41).
-- Offsets under 20 ms are left alone: they are within the measuring error of the players' positions (#38).
-- A player that has to catch up skips no more than it holds in its buffer, so it does not drop out. A player with too small a buffer restarts its stream at the others' position instead: one short gap (#37).
-- Joining works however long the station has been playing (#36).
-- TuneIn's pre-roll ad plays, then the player goes on to the station in sync. Play after pause goes back to the station without a new ad (#35, #39, #40).
-- A TuneIn station that comes in several formats (AAC and MP3) plays in the format the other players already get, so all of them stay on one stream. Lyrion would otherwise switch to the next format on every stop and play (#48).
+- Radio plays about 3.5 s further behind the live broadcast than without the plugin (6.5 s in all with Lyrion's default settings). The extra time covers short stalls of the station and gives AirPlay speakers time to start.
+- The plugin learns how long each player takes to start, so a player that tunes in lands closer to the others each time.
+- Differences under 20 ms are left alone: they are below what the players can measure.
+- A player that is behind catches up by skipping a little audio. If it cannot, it restarts the station at the others' position: one short gap.
+- TuneIn's ad before a station plays as usual, then the player goes on to the station in sync. Play after a pause returns to the station without a new ad.
+- A TuneIn station offered in several formats plays in the same format on every player, so they stay in sync after stop and play.
