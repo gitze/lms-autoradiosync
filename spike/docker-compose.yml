@@ -15,6 +15,8 @@ services:
     depends_on: [lms]
     environment:
       - DRIFT_RATE    # e.g. 44101: spike2 plays on its own, faster clock (players/start.sh)
+      - ALSA          # squeezelite -a for spike1/spike2, default 400:4 (players/start.sh)
+      - PULSE_LATENCY_MSEC    # e.g. 30: the players' PulseAudio latency, near a sound card's
     volumes:
       - ./out:/out
 
@@ -22,3 +24,5 @@ services:
   radio:
     build: radio
     init: true
+    environment:
+      - BURST    # seconds the station sends at once, default 2

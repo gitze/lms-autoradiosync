@@ -6,6 +6,7 @@
 - The settings page shows a player alone on a station as *direct stream*.
 - The 3.5 s extra delay now applies only while two or more players share a station.
 - A player that tunes in, or plays again after a pause, is brought in step about 3 seconds after it starts, instead of about 9.
+- A player that tunes in to a station others already play, or plays again after a pause, now starts at the very moment the others reach the same spot, as players in a Lyrion sync group start. AirPlay speakers start in step right away, with no correction afterwards; other players start much closer to the others than before, so the correction a few seconds later is smaller or not needed. They start about a quarter of a second later than before.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
 
 ## 1.0.0
