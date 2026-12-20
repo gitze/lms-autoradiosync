@@ -275,6 +275,28 @@ Spike, Swiss Classic AAC, 12 min each: `spike2`'s `playDelay` toggled 0/12 ms ev
 | With `ACT` | 0 | −1.9 ms, all 48 |
 | With `ACT`, `playDelay` held at 25 ms, then back to 0 | 1 each way: skip 28 ms, pause 24 ms | +3.1 → −23.9 → −0.9 ms |
 
+## Lyrion 9.0 (2026-12-20, #19)
+
+`install.xml` allows 9.0 and later; everything above ran on 9.1.1. The image `lmscommunity/lyrionmusicserver` has 9.0.0 (earliest), 9.0.1, 9.0.2, 9.0.3 and 9.0.4 (latest). `LMS_TAG=9.0.0 docker compose up -d` runs the spike on one of them (fresh `.lms-config` per version). Per station: `spike1` plays, `spike2` joins 75 s later, `measure.py 10 4 5`, `spike2` pause 15 s / play, `measure.py 10 3 5`, both stop. Connections counted in the LMS container (`/proc/net/tcp`, established to port 80/443/8000). Plugin as of d5f27ad (before the 20-ms threshold of #38, which adds no core call), `plugin.autoradiosync` at DEBUG.
+
+| Check | 9.0.0 | 9.0.4 |
+|---|---|---|
+| Plugin loads, no warning or error in `server.log` | yes | yes |
+| `/plugins/AutoRadioSync/settings.html` | 200, player list shown | 200, player list shown |
+| SRF 3 MP3 (http, redirect): one radio connection for both | yes | yes |
+| SRF 3: offset after a join at 75 s / after pause-play | +2.4 / +1.8 ms | +2.2 / +1.0 ms |
+| RP AAC 128 (https): one radio connection for both | yes | yes |
+| RP AAC: offset after a join at 75 s / after pause-play | +1.2 / +2.1 ms | +1.7 / +1.0 ms |
+| Both players stopped: station closed, radio connection gone | yes, after `CLOSE_AFTER` (30 s) | yes, after 30 s |
+
+All readings had quality ≥ 0.99.
+
+**Core API.** Every `Slim::` call and every core method the plugin calls on a client, song, track or controller exists in 9.0.0 and 9.0.4 with the same arguments (`isLive` and `retryData` are `Song` accessors). The core files the plugin touches differ from 9.1.1 only where it does not reach: replay gain and a second `_getNextTrack` in `StreamingController`, artwork in `HTTP::parseMetadata` (the plugin calls core's, so it gets whichever core has), the keep-alive test at the end of an `Async::HTTP` body (reached only when the relay stops a stream itself, which closes the connection anyway) and a `getRequestString` typo in 9.0's SqueezePlay-direct branch. Perl 5.36 and Net::HTTP 6.19 are the same in all three images. Nothing to change in the plugin.
+
+**Pre-roll playlist (`preroll.m3u`, #35), an extra case.** 9.0's `StreamingController` differs at the step from one track to the next, so `spike1` played the playlist 10 times per version, the station closed before each try. 9.1.1 and 9.0.4 behave the same: 8 of 10 times the station after the ad went through the relay. The other 2 times core gave the player `live.mp3` to fetch itself (it played, unsynced) and the relay was never asked. Not a 9.0 matter; the plugin does not log why `relays()` said no. Once on 9.0.4 (11:44:54 UTC, an earlier run) the relay opened `live.mp3` and Async::HTTP ended the stream 5 ms later (the radio saw LMS close the socket), so `Plugin::fail` played the station directly for `FAILED_FOR` (600 s). It did not recur in 10 more tries on 9.0.4 or 14 on 9.1.1, and the core code on that path is identical in both, so it is not attributed to 9.0. Radio played in every case.
+
+Not tested: 9.0.1–9.0.3 (core between the two tested ends), Windows and macOS installs, real players on 9.0.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
