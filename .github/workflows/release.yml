@@ -25,17 +25,31 @@ jobs:
           echo "ZIP=AutoRadioSync-$VERSION.zip" >> "$GITHUB_ENV"
 
       - name: Build zip
-        run: |
-          zip -r "$ZIP" AutoRadioSync -x 'AutoRadioSync/t/*'
-          echo "SHA=$(sha1sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+        run: zip -r "$ZIP" AutoRadioSync -x 'AutoRadioSync/t/*'
 
-      - name: Create GitHub release
+      - name: Create the GitHub release, or on a re-run reuse it
         run: |
-          # the CHANGELOG section "## <version> ..." up to the next "## "
-          awk -v v="$VERSION" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
-          # 0.x versions are betas
-          pre=; [[ $VERSION == 0.* ]] && pre=--prerelease
-          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$VERSION" --notes-file notes.md $pre
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # the CHANGELOG section "## <version> ..." up to the next "## "
+            awk -v v="$VERSION" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
+            # 0.x versions are betas
+            pre=; [[ $VERSION == 0.* ]] && pre=--prerelease
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$VERSION" --notes-file notes.md $pre
+          else
+            # A rebuilt zip is never byte-equal (file times), so keep the attached
+            # one if it holds the same files: then the sha in repo.xml stays valid.
+            files() { unzip -v "$1" | awk '$7 ~ /^[0-9a-f]+$/ {print $7, $8}' | sort; }
+            if gh release download "$GITHUB_REF_NAME" --pattern "$ZIP" --output attached.zip \
+               && cmp -s <(files attached.zip) <(files "$ZIP"); then
+              echo "Release $GITHUB_REF_NAME already has $ZIP with the same files; keeping it"
+              mv attached.zip "$ZIP"
+            else
+              echo "Release $GITHUB_REF_NAME exists; attaching the new $ZIP"
+              gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
+            fi
+          fi
+          # the sha of the zip that is now attached to the release
+          echo "SHA=$(sha1sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: Point repo.xml on the default branch at the new zip
         run: |
@@ -48,4 +62,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "repo.xml: $VERSION" repo.xml
-          git push origin "$MAIN"
+          git push origin "$MAIN" || {
+            echo "::error::Could not push repo.xml to $MAIN (branch protection or a newer commit on $MAIN). The release is done. Allow the push, then re-run this workflow; see DEVELOPER.md, Releasing."
+            exit 1
+          }

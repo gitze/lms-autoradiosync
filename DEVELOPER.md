@@ -80,6 +80,10 @@ The design was checked against the `public/9.0` branch of [LMS-Community/slimser
 
 The workflow `.github/workflows/release.yml` then stops if `install.xml` has another version, zips `AutoRadioSync/` without `t/`, attaches the zip to a GitHub release (marked as a prerelease for 0.x versions) with the CHANGELOG section as notes, and sets version, url and sha in `repo.xml` on `main`. Lyrion installations that added the raw `repo.xml` as a repository offer the update.
 
+If a run fails, fix the cause and re-run it (the failed run in the Actions tab, "Re-run jobs"). A re-run picks up an existing release: it keeps the attached zip if that holds the same files and replaces it otherwise, then commits `repo.xml` only if it changes, with the sha of the zip that is attached. A re-run after a complete run changes nothing. A re-run uses the workflow file of the tagged commit.
+
+The last step pushes `repo.xml` to `main` with the workflow's `GITHUB_TOKEN`. If a branch protection rule or ruleset on `main` blocks that push (for example by requiring pull requests or status checks), the run fails with "Could not push repo.xml to main". The release is then published, but `repo.xml` still offers the previous version. Allow the push for the run (for example by turning the rule off), re-run, and turn the rule back on. Or set version, url and sha in `repo.xml` by hand: the sha is `sha1sum` of the zip attached to the release. The same error also appears when someone pushed to `main` during the run; a plain re-run fixes that.
+
 ## Issues and labels
 
 Issues live in GitHub Issues. Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (see `docs/agents/triage-labels.md`).
