@@ -18,5 +18,12 @@ pactl load-module module-remap-sink sink_name=p2 master=rec channels=2 \
 
 OPTS='-r 44100-44100 -R -Z 192000 -a 400:4'    # -Z: still announce 48 kHz and more, or Lyrion refuses 48-kHz AAC stations
 PULSE_SINK=p1 squeezelite -s lms -n spike1 -m 02:00:00:00:00:01 -o default $OPTS -d slimproto=info -d output=info -f /out/spike1.log &
-PULSE_SINK=p2 squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o default $OPTS -d slimproto=info -d output=info -f /out/spike2.log &
+if [ -n "${DRIFT_RATE:-}" ]; then
+  # spike2 on its own clock (drift test): squeezelite writes to stdout, pacat plays that as DRIFT_RATE Hz,
+  # so 44101 plays 23 ppm fast. Its play point leads its audio by the pipe and pacat buffer (constant)
+  squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o - -r 44100-44100 -R -Z 192000 -a 16 -d slimproto=info -d output=info -f /out/spike2.log |
+    pacat -d p2 --rate="$DRIFT_RATE" --format=s16le --channels=2 --raw --latency-msec=100 &
+else
+  PULSE_SINK=p2 squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o default $OPTS -d slimproto=info -d output=info -f /out/spike2.log &
+fi
 wait
