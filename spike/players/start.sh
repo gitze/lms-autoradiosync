@@ -16,7 +16,7 @@ pactl load-module module-remap-sink sink_name=p1 master=rec channels=2 \
 pactl load-module module-remap-sink sink_name=p2 master=rec channels=2 \
   master_channel_map=front-right,front-right channel_map=front-left,front-right remix=no >/dev/null
 
-OPTS='-r 44100-44100 -R -a 400:4'
+OPTS='-r 44100-44100 -R -Z 192000 -a 400:4'    # -Z: still announce 48 kHz and more, or Lyrion refuses 48-kHz AAC stations
 PULSE_SINK=p1 squeezelite -s lms -n spike1 -m 02:00:00:00:00:01 -o default $OPTS -d slimproto=info -d output=info -f /out/spike1.log &
 PULSE_SINK=p2 squeezelite -s lms -n spike2 -m 02:00:00:00:00:02 -o default $OPTS -d slimproto=info -d output=info -f /out/spike2.log &
 wait
