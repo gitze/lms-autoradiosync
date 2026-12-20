@@ -4,8 +4,6 @@
 
 A plugin for [Lyrion Music Server](https://lyrion.org) (formerly Logitech Media Server). Players that tune into the same radio station play in sync, automatically.
 
-> **Status: beta (0.9).** It is tested on a real server, but expect rough edges. Please report what you find in the [issues](https://github.com/gitze/lms-autoradiosync/issues).
-
 ## Why
 
 When the kitchen and the living room play the same station, you hear an echo: each player streams the station on its own and ends up slightly ahead or behind. Lyrion can sync players, but then you have to group them by hand every time, and grouped players also share pause, stop and the station.
@@ -49,19 +47,22 @@ Updates show up in the same list. To turn the plugin off, untick it there and re
 
 ## Settings
 
-*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as start delay or keeping players in sync.
+*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as keeping players in sync and the smallest correction. How long a player takes to start it learns from the player's joins; the player's start delay is only its first guess. The learnt times are kept per player in the plugin's preferences (`startup`, and `startupCold` for a start after 30 s or more without playing); delete them to learn afresh.
 
-The same page shows, for each station, the players listening to it: one is the reference, the others show their averaged offset from it in milliseconds (+ ahead, − behind) and how often they were corrected. A few milliseconds are normal; each player usually needs one or two corrections when it joins and none after that.
+The same page shows, for each station, the players listening to it: one is the reference, the others show their averaged offset from it in milliseconds (+ ahead, − behind) and how often they were corrected. A few milliseconds are normal: offsets under 20 ms are not corrected, as the positions players report are not more exact than that. Each player usually needs one or two corrections when it joins and none after that.
 
 AirPlay speakers need no start delay: AutoRadioSync allows for the AirPlay bridge's 1 s read-ahead itself. If a speaker still sounds slightly out of step, adjust its *Player Audio Delay*.
 
 ## FAQ
 
 **Is the radio delayed?**
-About as much as today: a few seconds behind the live broadcast, set by Lyrion's existing buffer setting.
+By about 3.5 s more than without the plugin: players play Lyrion's existing buffer time (`bufferSecs`, 3 s by default) plus 3.5 s behind the live broadcast, 6.5 s in all by default. The extra time covers short station stalls and lets a joining AirPlay speaker start in time.
 
 **What happens if the station drops out?**
 All players listening to it stop at the same moment. Lyrion reconnects as it does for any radio station (after 5, 10 and 15 s, then every 30 s for up to 5 minutes), and the players come back in sync.
+
+**Why does a player go quiet for a moment?**
+A player that fell more than a second behind the others catches up by skipping what it holds in its buffer. If its buffer is too small for that, or it is more than 10 s behind (for example after a long stall), it restarts the station at the others' position instead: a short gap.
 
 **Can I exclude a player?**
 Yes: untick it on the Auto Radio Sync settings page (see Settings).
