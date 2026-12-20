@@ -93,6 +93,31 @@ docker compose exec -u player players measure.py 15 8 10
 
 Bridge log: `out/squeeze2raop.log`. Results and verdict: `docs/adr/0001-bridge-players.md`. In this run `spike1` stalled for 9–12 s several times (its pulse stream had been reopened over 1500 times); the bridge followed it each time. The cause is not known.
 
+## Soak test (2026-12-20, #12)
+
+`./soak.sh [hours] [station]` plays both players on one station. Every 10 min it records three offset readings (`measure.py 10 3 2`), Lyrion's CPU and memory, the RSS of its perl process and the open relay stations. Every 2 h it stops both players, waits 60 s and starts them again. Output goes to `out/soak.csv`; the plugin logs corrections and play points at DEBUG in `.lms-config/logs/server.log` (UTC). The run below is `soak-12.csv`: Swiss Classic AAC 96k, 8 h (00:49–08:39), plugin at commit 98c7db3, 4 starts.
+
+| | Result |
+|---|---|
+| Offset, 123 readings (3 per sample, first sample after each start left out) | min +1.2 ms, median +1.5 ms, max +2.8 ms |
+| First sample after a start | +200, +37, +1.2 ms on the first start (still settling); +1.5 … +2.8 ms after the three restarts |
+| Corrections | 8 in 8 h: −164 and −161 ms right after a start, the other six 12–37 ms (6 skips, 2 pauses); no restarts, no warnings |
+| Lyrion CPU | 0.5–1.7 %, idle 0.02 % with players stopped |
+| Stations with players stopped 60 s | 0 every time: stations close |
+| RSS during play | flat to the KB within each 2-h period (e.g. 142,184 KB from 04:01 to 04:55) |
+| RSS with players stopped | 141.1 → 142.2 → 143.3 MB, then 144.7 MB playing: **+0.9 … 1.4 MB per stop/start** |
+
+The memory steps were a leak: `_tick` keeps the reference listener in `$station->{ref}`, and the listener holds the station, so no closed station (60 s of audio plus frame index, ~1 MB) was ever freed. Fixed in 794311a. Eight stop/start cycles, 3.5 min apart, after the fix: RSS with players stopped 141.0, 141.3, 141.3, 142.0, 142.1, 142.1, 142.1 MB (cycles 2–8), 0 stations each time.
+
+Verdict for #12: offset passes (max 2.8 ms < 20 ms). Memory failed in the soak run because of the leak; after the fix it no longer grows per station. An 8-h run with the fix is still to be done.
+
+Spike findings on the way (two earlier runs discarded):
+
+- **Players crawled at 1/10 speed.** With squeezelite's default ALSA buffer (40 ms) a short host hiccup underran it; squeezelite then recovered, the ALSA pulse plugin opened a new pulse stream, `snd_pcm_delay` on the not-yet-ready stream returned `-EIO`, squeezelite slept 100 ms and wrote one 10-ms period, which underran again. One player played at ~0.08× for 10–25 s several times an hour (pulse sink-input id +10/s), and the plugin rightly restarted it at −20 … −30 s. `handle_underrun false` did not stop it. `players/start.sh` now opens ALSA with 400 ms (`-a 400:4`; from 500 on squeezelite reads the value as frames, not ms): 15 min with a reading every 15 s, no stream reopened, play points within 3–5 ms of the audio.
+- **squeezelite-pulseaudio (native output) is not usable here**: with the default 2-s pulse buffer its play points jump by up to 2 s; with `PULSE_LATENCY_MSEC=60` they are steady, but small skips and pauses barely move the audio while they move the play points: the audio sat at +50 ms while the plugin saw −3 ms.
+- **Restart loop (plugin bug, fixed in 98c7db3).** A reference that fell more than the 60-s ring buffer behind live could not be joined: the other player started on the oldest frame, ran ahead and was restarted every 15 s. A listener behind the buffer is no longer the reference, so it rejoins the others.
+- A skip larger than the audio the player holds empties its output buffer (squeezelite drops the frames at once). In the spike that was one trigger of the crawl above; on a real player it would be a dropout. The loop only checks for 0.5 s in the output buffer before it measures, not before it skips.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
