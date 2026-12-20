@@ -163,7 +163,7 @@ subtest 'a closed station that reports its end later changes nothing' => sub {
 
 subtest 'song titles reach each player like core does it' => sub {
 	@FakeLyrion::titles = ();
-	my ($client) = relayed();
+	my ($client, $s) = relayed();    # core holds the stream it plays
 	FakeLyrion::feed(FakeLyrion::station_http(), "x" x 1000 . chr(2) . "StreamTitle='A - B';" . "\0" x 12, 'icy-metaint' => 1000);
 	is_deeply \@FakeLyrion::titles, [[$client->id, "StreamTitle='A - B';"]], 'core parses the title for the player';
 };
@@ -181,7 +181,7 @@ subtest 'a title parser that dies costs no audio and no other player its title' 
 	# seen in the spike: core's RadioArtwork dies on a plugin URL (URI->host on spikeradio://)
 	my ($first, $s) = relayed();
 	my $second = $c->();
-	$H->new({ url => $s->{station}{url}, client => $second, song => FakeLyrion::Song->new(url => $s->{station}{url}), transcoder => { command => '-' } });
+	my $s2 = $H->new({ url => $s->{station}{url}, client => $second, song => FakeLyrion::Song->new(url => $s->{station}{url}), transcoder => { command => '-' } });
 	@FakeLyrion::titles = ();
 	no warnings 'redefine';
 	local *Slim::Player::Protocols::HTTP::parseMetadata = sub { die "Can't locate object method host\n" if $_[1] == $first; push @FakeLyrion::titles, $_[1]->id };
@@ -240,8 +240,12 @@ subtest 'what a plugin says it plays decides, as in Song::open' => sub {
 package Plugins::TimesLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub readMetaData {} }
 package Plugins::VirginLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub close {} }
 package Plugins::BBCLike::ProtocolHandler { our @ISA = ('IO::Handle'); }
+# these compare their handler's class name (docs/plugin-handler-scan.md): a wrapper in front would break them (#31)
+package Plugins::RadioParadiseLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTPS'); sub parseHeaders {} }
+package Plugins::SiriusXMLike::ProtocolHandler { our @ISA = ('Slim::Player::Protocols::HTTP'); sub requestString {} }
 
-for my $h (qw(Plugins::TimesLike::ProtocolHandler Plugins::VirginLike::ProtocolHandler Plugins::BBCLike::ProtocolHandler Slim::Player::Protocols::HTTP)) {
+for my $h (qw(Plugins::TimesLike::ProtocolHandler Plugins::VirginLike::ProtocolHandler Plugins::BBCLike::ProtocolHandler
+	Plugins::RadioParadiseLike::ProtocolHandler Plugins::SiriusXMLike::ProtocolHandler Slim::Player::Protocols::HTTP)) {
 	is Plugins::AutoRadioSync::HTTP::wrap($h), undef, "$h is left alone";
 }
 is Plugins::AutoRadioSync::HTTP::wrap(Plugins::AutoRadioSync::HTTP::wrap('Plugins::FakeRadio::ProtocolHandler')), undef, 'a wrapper is not wrapped again';

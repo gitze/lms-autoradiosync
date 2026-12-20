@@ -14,6 +14,8 @@ use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 use Slim::Utils::Timers;
 
+use Scalar::Util ();
+
 use Plugins::AutoRadioSync::Align;
 use Plugins::AutoRadioSync::HTTP;
 use Plugins::AutoRadioSync::HTTPS;
@@ -140,7 +142,8 @@ sub reference {
 	return;
 }
 
-# where a new listener starts: just ahead of the others, or at the live edge
+# where a new listener starts: just ahead of the others, or at the live edge;
+# and the station time it joins the others at, if it has any to follow
 sub startByte {
 	my ($station, $client) = @_;
 	my (undef, $pos) = reference($station, $client);
@@ -155,9 +158,7 @@ sub startByte {
 	my $delay = ($prefs->client($client)->get('startDelay') || 0) / 1000;
 	$delay ||= AIRPLAY_READ_AHEAD if ($client->modelName || '') eq 'RaopBridge';
 	my $lead = LEAD + $delay;
-	my $byte = $station->byteAt($pos + $lead) // $station->{total};
-	main::INFOLOG && $log->info(sprintf("%s joins %s at %.3f s", $client->name, $station->{url}, $pos + $lead));
-	return $byte;
+	return ($station->byteAt($pos + $lead) // $station->{total}, $pos + $lead);
 }
 
 # play after pause (core notifies 'playlist pause 0'): radio, no timeshift, so rejoin the others at once like a new listener
@@ -183,7 +184,7 @@ sub _tick {
 		$_->{client}->requestStatus for @listeners;    # fresh play points for the next tick
 
 		my ($ref, $refPos) = reference($station) or next;
-		$station->{ref} = $ref;    # shown on the admin page
+		Scalar::Util::weaken($station->{ref} = $ref);    # shown on the admin page; not a reason to keep a stream (#28)
 		for my $l (@listeners) {
 			next if $l == $ref || ($l->{settle} || 0) > $now;
 			my $client = $l->{client};
