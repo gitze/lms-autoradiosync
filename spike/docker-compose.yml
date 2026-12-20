@@ -13,6 +13,8 @@ services:
   players:
     build: players
     depends_on: [lms]
+    environment:
+      - DRIFT_RATE    # e.g. 44101: spike2 plays on its own, faster clock (players/start.sh)
     volumes:
       - ./out:/out
 

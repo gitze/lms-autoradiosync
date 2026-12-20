@@ -32,6 +32,7 @@ use constant JOIN_ROOM  => 2.5;    # a bridge joins 1.3 s ahead of the first lis
 use constant IDLE       => 30;     # a player that played less long ago starts warm: squeeze2raop keeps the speaker's AirPlay session this long
 use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's checkSync
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
+use constant JOIN_N     => 2;      # a joiner: act on its first this many readings if they agree within AGREE
 use constant AVG_N      => 8;      # small offsets: average this many readings ...
 use constant SIGNIFICANT => 3;     # ... and act only if the mean is this many standard errors from 0
 use constant ACT        => 0.020;  # ... and at least this far off: a player's readings hold an error of up to ~14 ms for seconds (#38)
@@ -255,14 +256,23 @@ sub _tick {
 			my $seen = $l->{deltas} ||= [];
 			push @$seen, $pos - $refPos;
 			shift @$seen while @$seen > AGREE_LARGE;
-			next unless @$seen >= AVG_N;
-			my @w = @$seen[ -AVG_N() .. -1 ];
-			my $mean = 0; $mean += $_ / AVG_N for @w;
-			my $var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
-			my @s = sort { $a <=> $b } @w;
-			my $delta = ($s[ AVG_N / 2 - 1 ] + $s[ AVG_N / 2 ]) / 2;    # median: after a step (a stall) the new level, where the mean takes only part of it
+
+			# a joiner's readings are its start-up miss and agree from the first or second one on (the first can be
+			# off by 0.3 s): act on the first JOIN_N that agree, not 8-15 s later with the next players joining (home: 5 s apart)
+			my @j = sort { $a <=> $b } @$seen[ -(@$seen < JOIN_N ? @$seen : JOIN_N) .. -1 ];
+			my $mid = ($j[ $#j / 2 ] + $j[ @j / 2 ]) / 2;    # their median
+			my $join = exists $l->{lead} && @$seen >= JOIN_N && @$seen < AVG_N && $j[-1] - $j[0] <= AGREE && abs($mid) <= MAX_MISS;
+			next unless $join || @$seen >= AVG_N;
+			my ($delta, $mean, $var) = ($mid, $mid, 0);    # a joiner: trusted as its readings agree
+			unless ($join) {
+				my @w = @$seen[ -AVG_N() .. -1 ];
+				$mean = 0; $mean += $_ / AVG_N for @w;
+				$var = 0;  $var += ($_ - $mean)**2 / (AVG_N - 1) for @w;
+				my @s = sort { $a <=> $b } @w;
+				$delta = ($s[ AVG_N / 2 - 1 ] + $s[ AVG_N / 2 ]) / 2;    # median: after a step (a stall) the new level, where the mean takes only part of it
+			}
 			$l->{offset} = $delta;    # shown on the admin page
-			if (abs($mean) > LARGE) {
+			if (!$join && abs($mean) > LARGE) {
 				# wrong play points come in bursts of seconds; a real stall stays, so large steps need AGREE_LARGE close readings
 				next unless @$seen == AGREE_LARGE;
 				my @d = sort { $a <=> $b } @$seen;
@@ -279,7 +289,7 @@ sub _tick {
 			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift
 			# behind live with every stall until the reference falls out of the station buffer (seen in the spike, #7)
 			my ($who, $other) = ($l, $ref);
-			if ($delta > LARGE && bridge($l) <= bridge($ref) && $prefs->client($ref->{client})->get('maintainSync')) {    # a bridge never moves a native player
+			if (!$join && $delta > LARGE && bridge($l) <= bridge($ref) && $prefs->client($ref->{client})->get('maintainSync')) {    # a bridge never moves a native player
 				($who, $other, $delta) = ($ref, $l, -$delta);
 				$client = $ref->{client};
 			}

@@ -49,7 +49,7 @@ EXTRA=10 docker compose -f docker-compose.yml -f docker-compose.load.yml up -d -
 
 ## Limits
 
-- Both players share the host clock, so this measures start alignment and stalls, **not clock drift**. Drift needs real players with their own clocks.
+- Both players share the host clock, so this measures start alignment and stalls, **not clock drift**, unless `DRIFT_RATE` gives `spike2` a clock of its own (see "Drift and re-sync").
 - The capture adds about 0.4 ms of bias (measured with a Lyrion sync group).
 
 ## Baseline results (2026-12-19, Lyrion 9.1.1, SRF 3 MP3 128k)
@@ -426,6 +426,59 @@ squeezelite, 5 rounds (`handover.sh squeezelite 5`, Lyrion 9.1.1, plugin at 7178
 - On the relay spike1 plays only 0.2–0.3 s later than directly: the test station sends a 2 s burst, and squeezelite plays a direct stream once it holds its buffer threshold. A station with a larger burst puts a direct player closer to live, and the hand-over then skips less and the switch back more.
 - Real players (LXC 108, SRF 3 MP3, piCorePlayer `5-Schlafzimmer` restarted, TECHO5 `4-LineEcho` the newcomer): 1.5 s silent each way (from its play time sampled every 0.1 s; no audio capture there, so no skip figure), −13 ms after the hand-over. After a server restart the 9 house players came back on Swiss Classic: the first played alone, the second took it over to the relay.
 - Option B of #50 (fetch the station while a player is alone, so the hand-over can place it near the bytes it was playing) would only shrink the skip. The gap is the restart itself, so B does not look needed.
+
+## Drift and re-sync (2026-12-20, #52, #53)
+
+How fast players drift apart, how noisy their readings are, and how fast the loop brings a player back after a start, a stall or a pause. Plugin at fbf9887 unless noted, Lyrion 9.1.1.
+
+**Method.** At home: the plugin's own log on the home server (INFO: `joins`, `started … off`, `is … ms vs …: pause/skip`), 19 Dec 19:16 to 20 Dec 18:22, and its settings page read every 2 s for an hour (averaged offset per player). Drift is the sum of the corrections a player got against the same reference over the night: noise corrections cancel, drift adds up. Spike on ars-spike: `DRIFT_RATE=44101 docker compose up -d` plays `spike2` on its own clock (squeezelite to stdout, `pacat` plays it as 44101 Hz: 23 ppm fast) beside `spike1`, `soak.sh` records the audio. `resync.sh <tag> [minutes]` freezes `spike2` (SIGSTOP 0.4, 1.2, 2.5, 12 s) or the station (SIGSTOP of the radio, 4 or 10 s, connection kept), pauses and restarts `spike2`, every 90 s in turn, while `gaps.py` records silent gaps from 20 ms. `startup.sh <tag> [rounds] [gap]` starts `spike1`, then `spike2` `gap` s later (home: 5 s), and records 2-s windows for 30 s.
+
+**Drift once the players run: small.** Overnight (11 h, the reference 4-LineEcho):
+
+| Player | Type | Drift vs 4-LineEcho |
+|---|---|---|
+| 2-KücheEcho, Echo dot5b, 1-WohnzimmerEcho, 3-XanderEcho | squeezelite on TECHO5 | +4 … +8 ms/h (−4 for Xander over 1.8 h) |
+| 5-Schlafzimmer | piCorePlayer | +15 ms/h |
+| 1-Wohnzimmer | AirPlay bridge | −5 ms/h |
+
+That is 1–4 ppm. The settings page over an hour on 20 Dec agrees: +3 … −11 ms/h. With the 20 ms threshold (#38) a player needs 1.5–5 h to get there: from 12:00 to 18:22 the loop made 4 corrections that were not joins, 20–34 ms, for 8 players (14:50–15:41 and 16:01–18:12 without a start in between). The spike's players share one clock (0 drift); the 23 ppm player drifted 82 ms/h (audio −1.9 ms per 85 s) and got a 20 ms pause every 19 min. Learning each player's drift rate to correct it in smaller steps would save one 20-ms correction every few hours per player: not worth it.
+
+**Noise of the readings.**
+
+| Player | Reading to reading | Larger steps |
+|---|---|---|
+| squeezelite in the spike | 0.6 ms (sd) | none in 2 min |
+| TECHO5 pair at home (DEBUG, 7.5 min, 19 Dec) | 4.1 ms (sd), offset sd 3.0 ms | 19 of 452 over 10 ms, single readings up to 21 ms; the 8-reading median stayed within −1 … +4 ms |
+| spike2 through the stdout pipe | 11 ms (sd) | 84 of 1020 over 20 ms; still no needless correction |
+
+Before #38 (threshold 10 ms) 2-KücheEcho and Echo dot5b got about 200 corrections each overnight, pause and skip in turn every ~35 s; 1-WohnzimmerEcho 33. With 20 ms none of that is left, and what remains between two players is under 20 ms: not heard between rooms. 20 ms stays.
+
+**The start is the slow part.** At home players join one after the other, 5.0 s apart (10 of 12 starts with 4–8 players; once 3–7 s, once 1.6 s apart). 47 of 50 joins were corrected 7–11 s after the join (the others after 14, 21 and 90 s), until then 20–120 ms off (the bridges up to 1.6 s). With 7–8 players the last one joined 30–35 s after the first and was in sync 37–44 s after the first one started. Lyrion does not stagger the players: started at the same moment, the spike's two players open their streams 10–35 ms apart (local station and Swiss Classic AAC), so the 5 s come from the way the players are started at home.
+
+The readings of a joiner agree to 1 ms from the first or second one on (−412, −412, −412 …; −101, −102, −102 …; the first can be off by 0.3 s: +357, then +42, +45, +42), and the audio confirms them (+101.5 ms, +0.5 ms after the skip). The loop now acts on the first two readings of a joiner that agree within 30 ms and are under 3 s off (#52):
+
+| `startup.sh`, spike2 5 s after spike1 | Correction after spike2's start | Audio in sync (< 20 ms) | Audio afterwards |
+|---|---|---|---|
+| fbf9887, 8 rounds | 8.5–9.6 s (mean 9.0) | after 10–12 s | −0.8 … +1.2 ms |
+| #52, 9 rounds | 2.2–3.6 s (mean 3.0) | after 2–6 s | −1.0 … +0.9 ms (2 rounds under 20 ms off, left alone: −17.9, +11.6) |
+
+The start miss itself (spike −412 … +42 ms; home Echos and piCorePlayer −119 … +119, bridges −1559 … +103 ms) and its audible correction go away only with a timed start as in Lyrion's sync groups (#51).
+
+**After a stall, a pause, a join** (`resync.sh`, fbf9887, 3 rounds each):
+
+| Event | Offset | Fixed after the event | Audible |
+|---|---|---|---|
+| spike2 stalls 0.4 s | none (2 of 3; the 400-ms ALSA buffer covers it) or −162 ms | 5.9 s | 230 ms gap from the stall |
+| spike2 stalls 1.2 s | −0.81 … −0.90 s | 6.4–6.9 s | one skip |
+| spike2 stalls 2.5 s | −2.19 … −2.28 s | 18.0–18.6 s (15 readings for over 1 s) | 2 s echo for about 14 s, one skip |
+| spike2 stalls 12 s | −11.7 s | 27.3–27.9 s: restart | 50–140 ms gap, then a second skip of 56–96 ms 9 s later |
+| spike2 pause 20 s / play (rejoins) | −139, +47, +87 ms | 8.6–9.2 s after play | a skip or pause |
+| spike2 stop 10 s / play (a join) | −15 (left alone), −75, −39 ms | 9.0–9.4 s after play | a skip |
+| station stalls 4 or 10 s | none in 4 of 6; when both players ran dry (2.6 or 5.0 s silent on both): −0.86 s / +180 ms | 9.5–10.2 s after the station came back | a skip or pause |
+
+A pause correction is silence of its own length (`gaps.py`: 50–180 ms for pauses of 47–180 ms). Since #52 a rejoin after pause/play, stop/play or a restart is corrected like a join, after about 3 s. Offsets over 1 s still wait for 15 readings: #53.
+
+**Core's sync tools.** Lyrion's `checkSync` (`StreamingController::_CheckSync`) uses the same two corrections (`pauseForInterval`, `skipAhead`), on each player's raw last play point once a second (the 8-point mean of `Player::publishPlayPoint` is only for players without accurate play points: SB1, SliMP3, SoftSqueeze). It takes the player furthest ahead as the reference and skips the others forward, from `minSyncAdjust` (default 30 ms) on; it pauses only when the reference cannot skip (SB1, SliMP3). The group follows its fastest clock, and a slower one falls up to 30 ms behind between skips. There is no rate adjustment in slimproto or squeezelite. The one tool that fits is the timed start of a sync group (`startAt`, `strm u`): #51.
 
 ## Next
 
