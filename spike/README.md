@@ -351,6 +351,25 @@ cat check-out/9.1.1/result.txt      # also measure-*.txt, server.log, spike?.log
 
 GitHub Actions runs it weekly for every current Lyrion version (`.github/workflows/lyrion-versions.yml`, see [DEVELOPER.md](../DEVELOPER.md#checks-against-lyrion-versions)). The players need no sound card there either: they play into a PulseAudio null sink inside their container.
 
+## Where a joining player lands (#41, 2026-12-20)
+
+Local test station, Lyrion 9.1.1. `spike1` plays, the other player stops for 4 s and joins again, 7–12 times per row. "At the join": `measure.py` 2–6 s after `playlist play`, before the loop's first correction (+ = the joiner plays later). AirPlay: `docker-compose.airplay.yml`, the bridge in place of `spike2`. "Reference behind live": how far `spike1` played behind the station's live edge.
+
+| Player | Plugin | Reference behind live | At the join | Under 20 ms |
+|---|---|---|---|---|
+| squeezelite | fixed 0.3 s lead | 3.3 s | −34 … +232 ms, mean \|x\| 97 | 2/10 |
+| squeezelite | learnt lead | 3.3 s | −114 … +221 ms, mean \|x\| 71 (joins 3–12: 52) | 2/12 |
+| squeezelite | learnt lead | 4.0 s | −117 … +128 ms, mean \|x\| 62 | 3/10 |
+| squeezelite | learnt lead, first listener 6.5 s behind live | 6.9 s | −117 … +90 ms, mean \|x\| 55 | 1/10 |
+| AirPlay bridge | fixed 1.3 s lead | 3.3 s | +1116 … +1151 ms | 0/3 |
+| AirPlay bridge | learnt lead (1.3 → 5.3 s) | 3.3 s | +983 … +1225 ms | 0/7 |
+| AirPlay bridge | fixed 1.3 s lead | 4.0 s | +294 … +407 ms | 0/4 |
+| AirPlay bridge | learnt lead, first listener 6.5 s behind live | 6.9 s | −84 … +21 ms, mean \|x\| 41 | 3/7 |
+
+- A player plays once it holds its buffer threshold (core: `bufferSecs` of audio, 3 s); the bridge (squeeze2raop to shairport-sync) holds about 4.5 s. A joiner gets the audio from its start byte to the live edge at once. With less than it holds, it waits for the live edge and lands at (reference behind live) − 4.5 s **whatever its lead**: the bridge's error, and the runaway when it was learnt. The first listener now starts 2.5 s further behind live (`JOIN_ROOM`); with that the bridge's start-up is 1.23–1.31 s, the fixed 1.3 s lead.
+- squeezelite's start-up varies by itself from join to join: 0.32–0.60 s from the stream's open to audible output, of which 0.11–0.37 s until its output starts and 0.20–0.31 s in the output (PulseAudio here). Not a lack of audio: the same with 3.95 s ahead. Learning removes the bias (mean −10 ms in the last row), not the spread.
+- What core knows before the start predicts none of it: `playDelay` and `startDelay` are 0 on every player at home, and the STAT timing arrives after the start.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
