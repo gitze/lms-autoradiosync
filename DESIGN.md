@@ -21,8 +21,7 @@ The first idea (v1, commit `2001c5d`, never tested) put players on the same stat
 - **The station is the anchor.** The plugin fetches each station once (same station = exactly the same track URL) into a ring buffer. There are no Lyrion sync groups.
 - **Every live stream of an eligible player goes through the relay**, even with a single listener, so that a second listener can align with the first without restarting it. Invisible to the user: station name, titles and artwork work as before.
 - **Common play position:** all players of a station play at "live − (`bufferSecs` + 3.5 s)", using the existing server pref `bufferSecs` (default 3 s): 1 s against short station stalls, 2.5 s so an AirPlay bridge that joins has the audio it holds before it plays (#41). A few seconds more delay than today.
-- **Alignment uses Lyrion's per-player primitives**, the same ones sync groups use, without a sync group:
-  - timed start: `startAt` / `resume` (`strm u`)
+- **Alignment uses Lyrion's per-player primitives**, the same ones sync groups use, without a sync group (no timed start yet: see `docs/core-sync.md`):
   - position: `playPoint` (STMt jiffies + elapsed), requested more often via `requestStatus`
   - drift correction: `skipAhead` / `pauseForInterval`
 - **Each player's existing sync settings apply** as in a Lyrion sync group: `maintainSync` (off: starts aligned, not corrected afterwards), `minSyncAdjust` (smallest correction), `playDelay` (output delay, added to its position), `startDelay` (added to its start lead; 0 on an AirPlay bridge means its 1 s read-ahead), `packetLatency` (already in core's play point timestamps).
