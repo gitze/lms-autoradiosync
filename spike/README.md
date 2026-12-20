@@ -338,7 +338,17 @@ Not tested: a 9.2 release (none exists; the nightly can still change), 9.1.2, Wi
 
 After the fix (undef means "no data yet", as in core's `Scanner::Remote`; the format is asked as `Song::open` asks it): 10 of 10 tries relayed, the first one right after a server start. With the radio temporarily sending its audio 50 ms after the headers (headers alone every time), 3 of 3 relayed; the first body read came 51 ms after the headers and the stream went on.
 
-Not tested: 9.0.4 and 9.2.0 after the fix (same plugin path), real TuneIn pre-rolls.
+Not tested: 9.0.4 and 9.2.0 after the fix (same plugin path).
+
+**Real TuneIn pre-rolls (same day, 9.1.1, plugin at 2d69fb7).** `spike1` played TuneIn stations through Lyrion, 25 s each, `player.source`, `scan.scanner` and `formats.metadata` at DEBUG. Of nine stations (Radio Swiss Jazz `s6814`, SRF 3, Radio Swiss Pop, Radio 24, Energy, Radio Paradise, KEXP, 1LIVE, Absolut relax), only Radio Swiss Jazz got an ad: `tunein-ondemand.cdnstream1.com/multi_bump_sonic_pre_pre.mp3` (1.9 s), on every play. The others had none in about 22 plays. Radio 24 did not play at all: its stream server's TLS certificate does not verify (curl exit 60), so core's scan fails before the plugin is asked.
+
+| Radio Swiss Jazz | Plays | Station after the ad relayed | Player stopped after the ad |
+|---|---|---|---|
+| Plugin on | 45 | 40 | 5 |
+| `spike1` excluded (core alone) | 40 | – (core plays it) | 3 |
+
+- When Lyrion knows the ad's duration before playing it (40 of 45), the ad plays directly without the relay detour, and the station after it is relayed every time.
+- The stops are core's. TuneIn's list has two entries; `Scanner::Remote::parsePlaylist` scans them in parallel and starts playing as soon as one is done. Usually the ad is done first. If the station is done first, core starts the ad before its scan has finished (so its duration is unknown and the plugin takes the #35 detour). Some 40 ms later the ad's scan ends at another URL and core swaps the entry (`Scanned track changed`). After the ad, `RemotePlaylist::getNextEntry` looks for the entry after the old ad URL, does not find it ("haven't seen …"), and core stops: no station, no retry. The same happens with the plugin out of the way. The plugin's restart comes after the swap and does not change the outcome.
 
 ## Checks against Lyrion versions (#45)
 
