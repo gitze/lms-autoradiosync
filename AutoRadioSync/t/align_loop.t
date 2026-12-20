@@ -277,10 +277,10 @@ sub wander {
 	my ($ref, $p, $s2, $real) = @_;
 	my @jitter = (0.001, -0.002, 0, 0.002, -0.001, 0.001, -0.002, 0, 0.001, 0.002, -0.001);
 	my ($i, $seen) = (0, 0);
-	report($ref, 5.0);
 	for my $level (0, 0.012, 0, 0.012, 0.002, 0.012, 0, 0.010) {
 		for (1 .. 12) {
 			$s2->{settle} = 0;    # time passes
+			report($ref, 5.0);    # both report together: a reference reported once moves on with the wall clock, the test's run time
 			report($p, 5.0 - $s2->{startSec} + $real + $level + $jitter[ $i++ % @jitter ]);
 			Plugins::AutoRadioSync::Plugin::_tick();
 			$real += $_->[0] eq 'pause' ? -$_->[1] : $_->[1] for @{ $p->{calls} }[ $seen .. $#{ $p->{calls} } ];
