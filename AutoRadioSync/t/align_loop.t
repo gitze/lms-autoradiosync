@@ -195,6 +195,39 @@ subtest 'noise around zero, as from real TECHO5 players, is not corrected' => su
 	is_deeply $p->{calls}, [], 'no correction';
 };
 
+# 96 s of readings whose error holds a level for 12 s, then steps by 10-12 ms, as on the home server (#38):
+# 8 readings in a row agree, so a 10 ms level passes as significant. A correction moves the real offset as asked.
+sub wander {
+	my ($ref, $p, $s2, $real) = @_;
+	my @jitter = (0.001, -0.002, 0, 0.002, -0.001, 0.001, -0.002, 0, 0.001, 0.002, -0.001);
+	my ($i, $seen) = (0, 0);
+	report($ref, 5.0);
+	for my $level (0, 0.012, 0, 0.012, 0.002, 0.012, 0, 0.010) {
+		for (1 .. 12) {
+			$s2->{settle} = 0;    # time passes
+			report($p, 5.0 - $s2->{startSec} + $real + $level + $jitter[ $i++ % @jitter ]);
+			Plugins::AutoRadioSync::Plugin::_tick();
+			$real += $_->[0] eq 'pause' ? -$_->[1] : $_->[1] for @{ $p->{calls} }[ $seen .. $#{ $p->{calls} } ];
+			$seen = @{ $p->{calls} };
+		}
+	}
+	return $real;
+}
+
+subtest 'readings that step by 10 ms for seconds at a time cause no corrections (#38)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	wander($ref, $p, $s2, 0);
+	is_deeply $p->{calls}, [], 'no pause, no skip';
+};
+
+subtest 'a real 25 ms offset under the same noise is corrected once (#38)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	my $real = wander($ref, $p, $s2, 0.025);
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	is $p->{calls}[0][0], 'pause', 'ahead: pause';
+	cmp_ok abs($real), '<', 0.005, 'and it is in sync after it';
+};
+
 subtest 'a real offset under the noise is still found and corrected once' => sub {
 	my ($ref, $p, undef, $s2) = pair();
 	report($ref, 5.0);

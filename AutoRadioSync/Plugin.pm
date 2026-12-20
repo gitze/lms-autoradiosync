@@ -29,6 +29,7 @@ use constant FRESH      => 3.0;    # max age of a play point, as in Lyrion's che
 use constant SETTLE     => 2.0;    # wait after a correction before judging the player again
 use constant AVG_N      => 8;      # small offsets: average this many readings ...
 use constant SIGNIFICANT => 3;     # ... and act only if the mean is this many standard errors from 0
+use constant ACT        => 0.020;  # ... and at least this far off: a player's readings hold an error of up to ~14 ms for seconds (#38)
 use constant AGREE      => 0.030;  # large offsets: readings must lie within this many seconds of each other
 use constant LARGE      => 1.0;    # offsets above this (s) ...
 use constant AGREE_LARGE => 15;    # ... need this many agreeing readings
@@ -220,7 +221,7 @@ sub _tick {
 				$delta = $d[ @d / 2 ];
 			}
 			else {
-				next if abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
+				next if abs($delta) < ACT || abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
 			}
 
 			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift

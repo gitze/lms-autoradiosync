@@ -263,6 +263,18 @@ Spike findings on the way (two earlier runs discarded):
 - **Restart loop (plugin bug, fixed in 98c7db3).** A reference that fell more than the 60-s ring buffer behind live could not be joined: the other player started on the oldest frame, ran ahead and was restarted every 15 s. A listener behind the buffer is no longer the reference, so it rejoins the others.
 - A skip larger than the audio the player holds empties its output buffer (squeezelite drops the frames at once). In the spike that was one trigger of the crawl above; on a real player it would be a dropout. The loop only checks for 0.5 s in the output buffer before it measures, not before it skips.
 
+## Small corrections back and forth (#38, 2026-12-20)
+
+On the home server TECHO5 players got 10–14 ms corrections, pause and skip in turn, the second one at the first window after the first (10–14 s: SETTLE plus 8 readings), and several players the same one in the same second (the reference's reading moved). The readings' error holds a level for many seconds and then steps by ~10 ms, so 8 readings in a row agree and a 10 ms level passes the 3-standard-error test. squeezelite lands pause and skip to the frame (`output.c`), so each correction moved the audio, and the next step of the error undid it. The loop now acts on small offsets only from 20 ms (`ACT`), and still corrects them to 0.
+
+Spike, Swiss Classic AAC, 12 min each: `spike2`'s `playDelay` toggled 0/12 ms every 12 s (`playerpref`), which moves its play point but not its audio, like the TECHO5 error.
+
+| | Corrections after the join | Audio (`measure.py`, 48 readings) |
+|---|---|---|
+| Before (d5f27ad) | 59, skip −10 … −12 and pause +10 … +12 in turn, every ~12 s | 0 or −10 … −13 ms, back and forth |
+| With `ACT` | 0 | −1.9 ms, all 48 |
+| With `ACT`, `playDelay` held at 25 ms, then back to 0 | 1 each way: skip 28 ms, pause 24 ms | +3.1 → −23.9 → −0.9 ms |
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
