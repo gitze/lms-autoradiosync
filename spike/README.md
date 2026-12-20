@@ -396,6 +396,21 @@ Local test station, Lyrion 9.1.1. `spike1` plays, the other player stops for 4 s
 - squeezelite's start-up varies by itself from join to join: 0.32–0.60 s from the stream's open to audible output, of which 0.11–0.37 s until its output starts and 0.20–0.31 s in the output (PulseAudio here). Not a lack of audio: the same with 3.95 s ahead. Learning removes the bias (mean −10 ms in the last row), not the spread.
 - What core knows before the start predicts none of it: `playDelay` and `startDelay` are 0 on every player at home, and the STAT timing arrives after the start.
 
+## Stuck after the pre-roll restart (2026-12-20, #44)
+
+`preroll.m3u` on 9.1.1, `spike1` on the station in most runs. One loop gave `spike2` random stop/play, play/play, stop/play/play and pause/play cycles (delays 0.5–5 s; a hang: play mode, time still for 15 s). A second loop only played: `playlist play`, check at 3 s that it plays, stop, wait 0.3–1.5 s. Core at `player.streaming` and `player.streaming.direct` INFO, squeezelite with `-d stream=info`.
+
+Two different hangs:
+
+- **After `fail`'s `+0` (the one in #44).** `spike2` stays waiting to play (`waitingToPlay=1`, time 0, buffer 0) on the ad for good. Seen in 2 of about 140 random cycles and on the 7th try of the play loop. Core sends `strm s` for the relayed ad; the player connects to Lyrion's `/stream.mp3` and has its response headers 4 ms later, just before `fail`'s `strm q` arrives. It reports them (RESP) after core has restarted it on the direct ad. Core cannot tell whose headers a RESP carries: it takes them for the ad's and sends `cont`. squeezelite counts that `cont` (autostart 3 → 1) while it still waits for the ad's own headers, and ignores the second `cont` that core sends for them. Normally `strm q` reaches the player before Lyrion's headers, and nothing goes wrong.
+- **Pause just before the ad ends (core).** Core starts a short file when the player reports its end of stream, then counts the player's track start for it as the station's and drops the ad's Song. A pause in the last ~0.5 s of the ad turns into play again when the player's real track start for the station arrives after it; `pause 0` then does nothing: the player stays paused, core shows play at time 0. It also happens with `spike2` excluded from the relay (1 in 4 cycles with the pause at 4.4–5.3 s), so it is core's, not the plugin's.
+
+Fix for the first: a player `restart()` sent to a new stream that 5 s later still waits to play with an empty buffer is restarted once more (its `+0` is direct from the start, so no stale headers). Ruled out: `handlesStreamHeaders` on the plugin's handler to drop Lyrion's own headers. Core then sets autostart +2 on every proxied stream of that handler (`Squeezebox::stream_s`) and waits for the handler's `cont`, so relayed stations stalled.
+
+With the fix: 150 plays (play loop), then, rebased on #48, 100 plays and 30 random cycles of `spike2` alone: no hang. The stale headers came twice (play 130 of the 150, play 51 of the 100); each time the player started 5 s later, after the second restart. With `spike1` on the station, 30 random cycles of `spike2`: no hang either, but #48 sent `spike2` straight to the station on every play (34 of 34), so there was no ad and no restart.
+
+Starting both players on `preroll.m3u` at the same moment stops one of them for good after its ad in almost every try (29 of 30). The same happens with both excluded from the relay (8 of 8): core gives both players one playlist track, and the second scan replaces the entries the first player still plays from. That is core's behaviour, not the plugin's.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

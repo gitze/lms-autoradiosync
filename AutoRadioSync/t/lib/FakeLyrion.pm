@@ -130,7 +130,8 @@ sub outputBufferFullness { $_[0]{obf} // 44100 * 8 * 10 }    # bytes of decoded 
 sub pauseForInterval { push @{ $_[0]{calls} }, ['pause', $_[1]] }
 sub skipAhead        { push @{ $_[0]{calls} }, ['skip', $_[1]] }
 sub execute          { push @{ $_[0]{calls} }, $_[1] }
-sub isPlaying        { $_[0]{paused} ? 0 : 1 }
+sub isPlaying        { my ($c, $really) = @_; $c->{paused} ? 0 : $really ? !$c->{waiting} : 1 }    # really: not still waiting to play
+sub bufferFullness   { $_[0]{bf} // 0 }    # bytes of the stream in the player's buffer
 sub streamingSong    { $_[0]{streamingSong} }
 
 package FakeLyrion;
