@@ -47,7 +47,7 @@ Updates show up in the same list. To turn the plugin off, untick it there and re
 
 ## Settings
 
-*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as keeping players in sync and the smallest correction. How long a player takes to start it learns from the player's joins; the player's start delay is only its first guess. The learnt times are kept per player in the plugin's preferences (`startup`, and `startupCold` for a start after 30 s or more without playing); delete them to learn afresh.
+*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as keeping players in sync and the smallest correction. How long a player takes to start it learns from the player's joins; the player's start delay is only its first guess. The learnt times are kept per player in the plugin's preferences (`startup`, and `startupCold` for a start after 30 s or more without playing). To have a player learn afresh, set them to 0 with the CLI command `<player MAC> playerpref plugin.autoradiosync:startup 0` (and the same for `startupCold`).
 
 The same page shows, for each station, the players listening to it: one is the reference, the others show their averaged offset from it in milliseconds (+ ahead, − behind) and how often they were corrected. A few milliseconds are normal: offsets under 20 ms are not corrected, as the positions players report are not more exact than that. Each player usually needs one or two corrections when it joins and none after that.
 
@@ -56,7 +56,7 @@ AirPlay speakers need no start delay: AutoRadioSync allows for the AirPlay bridg
 ## FAQ
 
 **Is the radio delayed?**
-By about 3.5 s more than without the plugin: players play Lyrion's existing buffer time (`bufferSecs`, 3 s by default) plus 3.5 s behind the live broadcast, 6.5 s in all by default. The extra time covers short station stalls and lets a joining AirPlay speaker start in time.
+By up to 3.5 s more than without the plugin: players play up to Lyrion's existing buffer time (`bufferSecs`, 3 s by default) plus 3.5 s behind the live broadcast, 6.5 s in all by default. Less when the first player tunes in, if the station has not sent that much yet. The extra time covers short station stalls and lets a joining AirPlay speaker start in time.
 
 **What happens if the station drops out?**
 All players listening to it stop at the same moment. Lyrion reconnects as it does for any radio station (after 5, 10 and 15 s, then every 30 s for up to 5 minutes), and the players come back in sync.

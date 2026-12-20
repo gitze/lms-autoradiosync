@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-First public release. Install it from the plugin repository (see [README.md](README.md#installation)).
+First public release. Install it from the plugin repository (see the [README](https://github.com/gitze/lms-autoradiosync#installation)).
 
 What it does:
 
