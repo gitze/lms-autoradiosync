@@ -8,7 +8,7 @@ Issues live in GitHub Issues of gitze/lms-autoradiosync (via `gh`). See `docs/ag
 
 ### Triage labels
 
-Default vocabulary: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+Default vocabulary: needs-triage, needs-info, ready-for-coding, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

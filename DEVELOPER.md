@@ -96,4 +96,4 @@ The last step pushes `repo.xml` to `main` with the workflow's `GITHUB_TOKEN`. If
 
 ## Issues and labels
 
-Issues live in GitHub Issues. Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (see `docs/agents/triage-labels.md`).
+Issues live in GitHub Issues. Labels: `needs-triage`, `needs-info`, `ready-for-coding`, `ready-for-human`, `wontfix` (see `docs/agents/triage-labels.md`).
