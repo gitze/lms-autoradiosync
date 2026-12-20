@@ -11,7 +11,7 @@
 			<desc lang="DE">Player, die denselben Radiosender spielen, laufen automatisch synchron. Pause, Stopp, Lautstärke und Senderwechsel bleiben pro Player.</desc>
 			<category>radio</category>
 			<creator>gitze</creator>
-			<link>https://github.com/gitze/lms-autoradiosync</link>
+			<link>https://forums.lyrion.org/forum/user-forums/3rd-party-software/1847374-announce-autoradiosync-%E2%80%93-players-on-the-same-station-play-in-sync-without-grouping</link>
 			<!-- version, url and sha are set by .github/workflows/release.yml on each release tag -->
 			<url>https://github.com/gitze/lms-autoradiosync/releases/download/v1.0.0/AutoRadioSync-1.0.0.zip</url>
 			<sha>7157127bb8d4b8e605910fd698bd2c1586fc454f</sha>
