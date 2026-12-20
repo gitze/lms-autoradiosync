@@ -10,6 +10,7 @@ docker compose up -d --build
 ./lms.sh 02:00:00:00:00:01 playlist play http://stream.srg-ssr.ch/srgssr/srf3/mp3/128
 ./lms.sh 02:00:00:00:00:02 playlist play http://stream.srg-ssr.ch/srgssr/srf3/mp3/128
 docker compose exec players measure.py 20 10 10   # 20 s recordings, 10 times, 10 s apart
+docker compose exec players gaps.py 600            # 10 min without a break: silent gaps per player (stalls, pauses)
 ```
 
 Positive offset: `spike2` plays later than `spike1`. Web UI: http://localhost:9000. Stop with `docker compose down`.
@@ -97,7 +98,7 @@ Verification (last two rows of the table): every correction over 1 s now acts on
 
 Also seen: two skips of 9.1 and 9.5 s were done only up to 9.05 s, the output buffer content at 48 kHz (`skip 434592 of 456000 frames`). The loop removed the rest at the next correction. In one case (21:45:35) a full 3.02 s skip brought the offset to 0, and 4 s later a new storm on the same player put it at −4.55 s. Every 10 s recording spanned stall, skip and stall, so the audio never showed the fix: a skip "without effect" as in the first run. Skips do not cause storms: 1 of 25 skips over 0.5 s was followed by one within 10 s, against 8 % of all 10 s windows.
 
-A spike with fewer artefacts would give squeezelite a larger ALSA buffer (`-a`), so that pulse hiccups no longer end in xrun storms; not tried.
+A spike with fewer artefacts would give squeezelite a larger ALSA buffer (`-a`), so that pulse hiccups no longer end in xrun storms: done in #33, see "Player stalls" below.
 
 ### Station drop-out (#8, test station above)
 
@@ -178,7 +179,7 @@ Two players per station, `spike2` joining 3 s after `spike1`, then `measure.py 1
 All seven went through the relay; the admin page listed each station with both players. The plugin logged no warning. Stalls are counted from the plugin's DEBUG play points (station position lost against the wall clock, intended pauses left out).
 
 - **The players stall, not the relay.** Squeezelite's output stops for 1–11 s (`pcm wait timeout` in `out/spike2.log`, no underrun), sometimes for both players at once (they share one PulseAudio). Most readings below quality 0.9 fall into such a stall. The plugin followed every stall: a stalled reference makes the others pause (e.g. SRF 3, 21:52:19, `spike1` lost 9.5 s, `spike2` paused 9.4 s); a stalled follower is skipped or restarted.
-- **Stalls depend on the sample rate.** 48 kHz stations lost 21–72 s per player pair in 10 min, 44.1 kHz stations 0–13 s. The sink is 44.1 kHz, so PulseAudio resamples every 48 kHz stream. The Docker VM's load was 0.65 at the time, so CPU is not the cause. Probably a spike artefact; a 48 kHz sink would show it.
+- **Stalls depend on the sample rate.** 48 kHz stations lost 21–72 s per player pair in 10 min, 44.1 kHz stations 0–13 s. The sink is 44.1 kHz, so PulseAudio resamples every 48 kHz stream. The Docker VM's load was 0.65 at the time, so CPU is not the cause. A spike artefact: see "Player stalls" below (#33).
 - **Stall times** (start, UTC): SRF 3 21:52:19, 21:53:19, 21:53:32, 21:55:34, 21:55:52 (10.9 s), 21:56:04, 21:56:09, 21:58:39; FIP 22:14:03–22:14:22 (four), 22:20:30, 22:23:00; Swiss Classic 22:25:11, 22:28:16–22:28:29 (four), 22:31:02–22:32:02 (four), 22:32:46, 22:33:51; local 22:35:59, 22:37:28, 22:42:07, 22:43:13; TuneIn 22:47:01–22:47:55 (six, one of 10.5 s), 22:50:04, 22:51:23, 22:54:29–22:57:03 (seven, one of 10.5 s); RP AAC 23:07:48.
 - **Small corrections the audio did not need.** On the local station and RP AAC the plugin corrected 10–90 ms back and forth while the audio stayed within a few ms. On RP AAC, after skips of 45 and 18 ms (23:02:10, 23:02:19), `spike2` measured +36 ms, then +27 ms for 3 min, i.e. *later*, although a skip moves it earlier. Two skips at 23:05:55 and 23:06:04 brought it back to +1.7 ms. Cause not known.
 - **TuneIn −22.7 ms.** The six clean readings all lie at −22 … −24 ms; the plugin did not see it as an offset. Only six clean readings in the stalliest run, so this may be chance; re-check on real players.
@@ -200,6 +201,23 @@ Three stations with four players each at once: SRF 3 (`spike1`, `spike2`, `extra
 The clean readings stay within a few ms as with two players. The rest are stalls again, now also in the extra container (RP at 44.1 kHz had 79 corrections here against 3 with two players). Large ones: 23:16:32 `spike1` (reference) lost 8.5 s and its three followers paused 8.5 s together; `spike2` was silent through the whole 23:16:46–23:17:01 recording and was restarted at 23:17:33 (−36.3 s); `extra3`/`extra4` were restarted at 23:14:46 (+10.5 s).
 
 What it means for a small LXC: this is one Apple-silicon core inside the Docker VM, and the CPU figure includes the INFO lines of 271 corrections. A small LXC (one or two cores of an N100/J4125 class CPU) is perhaps 2–3 times slower per core for Perl, so expect roughly 5–10 % of one core for 12 relayed players on 3 stations, and about +6 MB of RSS over idle (the ring buffers are 60 s per station: 0.7–2.4 MB). A 512 MB LXC is enough. Not measured: the same 12 players without the plugin, so how much of the 3.3 % is core's own streaming.
+
+## Player stalls (#33, 2026-12-20)
+
+The players now run without the stalls of the runs above. squeezelite resamples every station to 44.1 kHz itself (`-r 44100-44100 -R`, libsoxr), so PulseAudio no longer resamples and only copies; the ALSA buffer is 400 ms instead of 40 (`-a 400:4`, from #12). Both in `players/start.sh` and `players/extra.sh`. (`-r 44100` alone is not enough: squeezelite then picks the "sync" rate 24 kHz for a 48 kHz station, and PulseAudio resamples again.)
+
+`gaps.py` records both channels for 10 min without a break and lists runs of digital silence: a player whose pulse stream gets no data leaves exact zeros on its channel. Both players on one station, plugin at 703668e, spike12 (soak test) running beside it on the same Mac.
+
+| Run (10 min each) | Silent gaps ≥ 0.2 s (spike1 / spike2) | of them ≥ 1 s | Silent in total | `pcm wait timeout` | Corrections |
+|---|---|---|---|---|---|
+| SRF 3 (48 kHz), as before | 24 / 47 | 7 / 7 | 17.8 / 25.5 s | 7 / 7 | 24 |
+| SRF 3, `-r 44100-44100 -R` | 1 / 1 | 1 / 1 | 2.0 / 2.0 s | 1 / 1 | 7 |
+| SRF 3, `-r 44100-44100 -R -a 400:4` | 0 / 0 | 0 / 0 | 0 | 0 / 0 | 1 (the join) |
+| RP MP3 320 (44.1 kHz), `-r 44100-44100 -R -a 400:4` | 0 / 0 | 0 / 0 | 0 | 0 / 0 | 1 (the join) |
+
+- **What stalled.** With PulseAudio resampling (speex, 48 → 44.1 kHz), the sink input of each player was re-created about 200 times in the first minute (`pactl list sink-inputs`): the xrun storms of #7/#12. Every `pcm wait timeout` hit both players within 10 ms and left 2 s of silence on both channels while PulseAudio went on writing silence into the sink, so the pulse server stopped serving its clients, not the host.
+- **Play points in a stall.** squeezelite's elapsed runs on through the stall and then jumps back (23:53:02: +1.08 s, +0.81 s, then −0.87 s): one wrong reading of nearly a second per stall.
+- **Now.** In both clean runs the play-point offset of the two players stayed within −4 … +3 ms over 600 ticks after the one correction at the join. Offsets measured in a spike from before this change (#7, #12, #14, #15) include these stalls.
 
 ## Next
 
