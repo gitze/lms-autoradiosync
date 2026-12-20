@@ -97,12 +97,26 @@ subtest 'a skip never asks for more than the player holds; the rest comes later 
 	is_deeply [grep { $_->[0] ne 'skip' || $_->[1] > 3 - 0.5 } @{ $p->{calls} }], [], 'each leaves 0.5 s in the buffer';
 	cmp_ok abs($behind), '<', 0.005, 'together 5 s';
 
-	my ($ref2, $p2, undef, $s4) = pair();
-	report($ref2, 20.0);
-	report($p2, 20.0 - $s4->{startSec} - 5);
-	$p2->{obf} = 44100 * 8 * 0.4;    # too little to skip anything: wait for more
+};
+
+subtest 'a player that holds too little to skip, far behind, restarts once (#37)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} - 2);    # 2 s behind
+	$p->{obf} = 44100 * 8 * 0.3;    # a small buffer that stays small (hardware Squeezebox)
 	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
-	is_deeply $p2->{calls}, [], 'no skip';
+	is_deeply $p->{calls}, [['playlist', 'jump', 0]], 'restart its stream instead of staying behind';
+};
+
+subtest 'an AirPlay bridge holds 4 bytes a frame (squeeze2raop)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	$p->{modelName} = 'RaopBridge';
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} - 2);
+	$p->{obf} = 44100 * 4 * 3;    # 3 s of 16-bit stereo
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 15;
+	is scalar @{ $p->{calls} }, 1, 'one correction';
+	cmp_ok abs($p->{calls}[0][1] - 2), '<', 0.005, 'skips all 2 s in one go';
 };
 
 subtest 'a reference far behind restarts at the other players position' => sub {

@@ -236,9 +236,15 @@ sub _tick {
 			if ($what eq 'skip') {
 				# squeezelite drops a skip from its output buffer at once and forgets what is not there yet: a larger
 				# skip empties it, an audible gap (#37). Skip what it holds; the rest on a later tick
-				my $max = ($client->outputBufferFullness || 0) / OUTPUT_RATE - KEEP;
-				next if $max < Plugins::AutoRadioSync::Align::MIN_ADJUST;
-				$secs = $max if $secs > $max;
+				my $rate = OUTPUT_RATE / (($client->modelName || '') eq 'RaopBridge' ? 2 : 1);    # squeeze2raop: 4 bytes a frame
+				my $max  = ($client->outputBufferFullness || 0) / $rate - KEEP;
+				if ($max < KEEP && $secs > LARGE) {
+					$what = 'restart';    # a small buffer would take many rounds or never get there: one short gap instead
+				}
+				else {
+					next if $max < Plugins::AutoRadioSync::Align::MIN_ADJUST;
+					$secs = $max if $secs > $max;
+				}
 			}
 
 			@$seen = ();
