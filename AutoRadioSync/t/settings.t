@@ -20,6 +20,8 @@ my $airplay = FakeLyrion::Client->new('denon');   $airplay->{modelName} = 'RaopB
 my $cast   = FakeLyrion::Client->new('xander');    $cast->{modelName}   = 'CastBridge';
 @Slim::Player::Client::clients = ($office, $group, $kitchen, $airplay, $cast);
 
+is $S->name, 'PLUGIN_AUTORADIOSYNC', 'the page keeps its name (Lyrion lists it by name; a helper of that name broke the plugin start)';
+
 subtest 'every player is listed, in sync by default' => sub {
 	my $p = $S->handler(undef, {});
 	is_deeply [ map { [ $_->{id}, $_->{name}, $_->{sync} ] } @{ $p->{players} } ],
@@ -49,10 +51,11 @@ subtest 'group players and UPnP/Cast bridges are not offered: the relay never pl
 
 # a player alone on a station plays it as core does (#50): the page still shows it there
 subtest 'a player alone on a station: listed with its station as direct stream' => sub {
-	my $song = $kitchen->{streamingSong} = FakeLyrion::Song->new(url => 'http://radio.test/alone');
+	my $song = $kitchen->{streamingSong} = FakeLyrion::Song->new(url => 'http://radio.test/alone', title => 'SWR3');
 	Plugins::AutoRadioSync::HTTP->canDirectStreamSong($kitchen, $song);
 	my ($s) = grep { $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} };
 	is_deeply $s->{players}, [ { name => 'kitchen', direct => 1 } ], 'kitchen, direct stream';
+	is $s->{title}, 'SWR3', 'the station named as Lyrion names it for the player';
 	$kitchen->{stopped} = 1;
 	ok !grep({ $_->{url} eq 'http://radio.test/alone' } @{ $S->handler(undef, {})->{stations} }), 'gone once it stops';
 };

@@ -55,6 +55,8 @@ sub url          { $_[0]{track} // $_[0]{url} }    # the track's own URL; a plug
 sub duration     { $_[0]{duration} }
 sub currentTrack { $_[0]{entry} // $_[0] }    # the playlist entry it plays; else the song is its own track
 sub _track       { $_[0] }
+sub track        { $_[0] }    # the entry the user chose
+sub title        { $_[0]{title} }
 sub _currentTrack        { $_[0]{entry} = $_[1] if @_ > 1; $_[0]{entry} }
 sub _currentTrackHandler { $_[0]{handler} = $_[1] if @_ > 1; $_[0]{handler} }
 sub master       { $_[0]{client} }

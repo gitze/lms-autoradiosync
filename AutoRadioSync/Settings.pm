@@ -35,7 +35,7 @@ sub handler {
 			my $s = $relayed{$_} || {};
 			{
 				url     => $_,
-				title   => $s->{title},
+				title   => $s->{title} // stationName(@{ $alone{$_} || [] }),
 				kbps    => $s->{url} && $s->kbps,
 				players => [
 					sort { $a->{name} cmp $b->{name} }
@@ -55,5 +55,8 @@ sub handler {
 
 	return $class->SUPER::handler($client, $params);
 }
+
+# the station's name as Lyrion shows it for a player's stream (its status: remote_title): the entry the user chose
+sub stationName { my $song = $_[0] && $_[0]->streamingSong; my $track = $song && $song->track; $track && $track->title }
 
 1;
