@@ -9,6 +9,7 @@
 - A player that tunes in to a station others already play, or plays again after a pause, now starts at the exact moment the others reach the same spot, as in a Lyrion sync group. AirPlay speakers start in step right away. Other players start much closer than before, so the correction a few seconds later is small or not needed. Sound starts about a quarter of a second later than before.
 - A player that falls more than a second behind (a short network or CPU hiccup) is back in step after about 5 seconds, instead of about 15.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
+- The plugin is now offered for Lyrion 9 only. A future Lyrion 10 will not install it until it has been tested there.
 
 ## 1.0.0
 
