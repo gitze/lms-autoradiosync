@@ -30,6 +30,7 @@
 
 - In about 1 of 10 starts of a TuneIn station with an ad before it, Lyrion itself stops the radio after the ad, with or without this plugin. Pressing play again helps. The fix is proposed to Lyrion.
 - With only two players on a station, when one stalls for under a second the other may go quiet for up to a second too: the plugin cannot tell which of the two moved.
+- An AirPlay speaker that tunes in to a station others already play can start about a second late on stations that send little audio at once when connected. It is put in step about 5 seconds later. SRF 3, for example, is not affected.
 
 ## 1.0.0
 

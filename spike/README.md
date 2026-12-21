@@ -677,7 +677,7 @@ P2=<bridge id> ./codec.sh air62srf ars 6; P2=<bridge id> ./codec.sh air62live ar
 | Test station, AirPlay bridge, 6 joins | −8.2 … +2.8 ms after the loop's correction |
 
 - Corrections with the threshold at the players' `minSyncAdjust` (10 ms on squeezelite, 30 on the bridge): `extra3` (unrecorded) got a 17 ms pause and two 10 ms skips in 28 min, in the same direction, no back and forth. The spike's play points are clean; TECHO5's (#38) are not, see the README FAQ.
-- On the test station the bridge gets no timed start (no "is ready" in the log), lands 1.1–1.2 s late and is skipped 5 s later. The same on c18361d (4 joins, −1106 … −1194 ms): not from #62/#63; on SRF 3 its timed start works (#64).
+- On the test station the bridge gets no timed start (no "is ready" in the log), lands 1.1–1.2 s late and is skipped 5 s later. The same on c18361d (4 joins, −1106 … −1194 ms): not from #62/#63; on SRF 3 its timed start works (#64). Cause: the test radio's 2 s connect burst leaves the first listeners on a fresh relay about 5 s behind live, less than the bridge's 5.8 s; with `BURST=6` 4 of 4 bridge joins got their timed start (−3.5 … +0.7 ms, no skip). Documented, not changed.
 
 ## Next
 
