@@ -17,7 +17,10 @@ use Plugins::AutoRadioSync::Station;
 
 # load balancers redirect each player to another server: the station is the URL before the redirect;
 # a plugin's own URL (sverigesradio://live/132) is the station, whatever it resolves to for this player
-sub stationUrl {
+sub stationUrl { stationKey(sourceUrl(@_)) }
+
+# where the station is fetched from
+sub sourceUrl {
 	my ($song, $url) = @_;
 	my $track = $song && $song->currentTrack;
 	my $own = $track && $track->url;
@@ -25,13 +28,23 @@ sub stationUrl {
 	return ($track && $track->can('redir') && $track->redir) || $url;
 }
 
+# without AdsWizz's per-listener parameters: Planet Radio puts the time of each play in them (#58)
+sub stationKey {
+	my $url = shift;
+	my ($base, $query) = split /\?/, $url, 2;
+	return $url unless defined $query && $base =~ m{^https?://}i;
+	my $kept = join '&', grep { !/^(?:aw_0_|amsparams=)/ } split /&/, $query;
+	return length $kept ? "$base?$kept" : $base;
+}
+
 our %lastRead;    # client id => when it last read a relay stream: it has played since
 
 sub new {
 	my ($class, $args) = @_;
 	my $client  = $args->{client};
-	my $url     = stationUrl($args->{song}, $args->{url});
-	my $station = Plugins::AutoRadioSync::Station->get($url, $url =~ m{^https?://}i ? $url : $args->{song}->streamUrl);
+	my $src     = sourceUrl($args->{song}, $args->{url});
+	my $url     = stationKey($src);
+	my $station = Plugins::AutoRadioSync::Station->get($url, $url =~ m{^https?://}i ? $src : $args->{song}->streamUrl);
 
 	my $self = bless Symbol::gensym(), $class;
 	my $cold = Time::HiRes::time() - ($lastRead{ $client->id } || 0) > Plugins::AutoRadioSync::Plugin::IDLE();

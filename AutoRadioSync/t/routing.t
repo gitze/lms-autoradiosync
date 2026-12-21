@@ -102,6 +102,26 @@ subtest 'players redirected to different servers of one station share a relay' =
 	is $s[0]{station}{url}, 'http://radio.test/lb', 'fetched from the URL the user chose';
 };
 
+# Planet Radio puts the time of the play into AdsWizz's per-listener parameters (aw_0_*, amsparams) (#58)
+subtest 'a station whose URL carries per-listener ad parameters is one station' => sub {
+	my $planet = sub {
+		my ($file, $t) = @_;
+		"https://stream.radio.test/$file?direct=true&aw_0_1st.playerid=BMUK_slimserver&amsparams=playerid:slimserver;skey:$t;&aw_0_1st.skey=" . ($t - 60);
+	};
+	my $open = sub {
+		my $song = FakeLyrion::Song->new(url => $_[0]);
+		my $client = $c->();
+		FakeLyrion::busy($song, $client);
+		$H->new({ url => $song->streamUrl, client => $client, song => $song, transcoder => { command => '-' } });
+	};
+	my @s = map { $open->($planet->('absolute.mp3', 1797817804 + $_)) } 0, 4;
+	is $s[0]{station}, $s[1]{station}, 'players started seconds apart: one station';
+	is $s[0]{station}{url}, 'https://stream.radio.test/absolute.mp3?direct=true', 'keyed without the ad parameters';
+	is $s[0]{station}{http}{args}{request}->uri, $planet->('absolute.mp3', 1797817804), 'fetched with them, from the first player\'s URL';
+	isnt $open->($planet->('absolutehigh.aac', 1797817804))->{station}, $s[0]{station}, 'the AAC stream is another station';
+	isnt $open->('https://stream.radio.test/absolute.mp3?direct=false')->{station}, $s[0]{station}, 'other parameters still tell stations apart';
+};
+
 # TuneIn's Tune.ashx lists one station in several formats (aacp_96, mp3_128); core plays the next entry on each
 # play after a stop, and on the plugin's own restart (+0): StreamingController::_StopGetNext, clonePlaylistSong (#48)
 subtest 'a player takes the entry of a playlist that others already get from the relay' => sub {
