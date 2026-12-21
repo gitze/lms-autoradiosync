@@ -159,6 +159,53 @@ subtest 'a stalled reference is corrected before a bridge follows it' => sub {
 	}
 };
 
+# the mixed spike's four: the native reference, another native player and two bridges, all on one station
+sub four {
+	my ($ref, $p, $s1, $s2) = pair();
+	my @b = map {
+		my $b = FakeLyrion::Client->new("b$_$n");
+		$b->{modelName} = 'RaopBridge';
+		my $s = FakeLyrion::tune("http://radio.test/loop$n", $b);
+		FakeLyrion::drain($s);
+		delete $s->{lead};
+		push @held, $s;
+		[$b, $s];
+	} 1, 2;
+	return ([$ref, $s1], [$p, $s2], @b);
+}
+
+# #57, mixed spike: the reference froze 1.2 s and played ~0.9 s behind; the three others paused 0.9 s to follow it
+subtest 'a reference that stalled under a second is skipped when all the others agree (#57)' => sub {
+	my ($r, @o) = four();
+	report($r->[0], 20.0);
+	for my $off ((0) x 3, (0.9) x 8) {
+		report($_->[0], 20.0 - $_->[1]{startSec} + $off) for @o;
+		Plugins::AutoRadioSync::Plugin::_tick();
+	}
+	is_deeply [map { @{ $_->[0]{calls} } } @o], [], 'the others play on';
+	is_deeply [map { $_->[0] } @{ $r->[0]{calls} }], ['skip'], 'the reference skips';
+	cmp_ok abs($r->[0]{calls}[0][1] - 0.9), '<', 0.005, 'by 0.9 s';
+};
+
+subtest 'one player ahead of the others is pulled back, not the reference moved (#57)' => sub {
+	my ($r, @o) = four();
+	report($r->[0], 20.0);
+	report($o[$_][0], 20.0 - $o[$_][1]{startSec} + ($_ ? 0 : 0.9)) for 0 .. 2;    # only the native one is ahead
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+	is_deeply $r->[0]{calls}, [], 'the reference plays on';
+	is_deeply [map { $_->[0] } @{ $o[0][0]{calls} }], ['pause'], 'the one ahead waits';
+	is_deeply [map { @{ $_->[0]{calls} } } @o[1, 2]], [], 'the bridges play on';
+};
+
+subtest 'two players: the one ahead of a reference that stalled under a second still follows it (#57)' => sub {
+	my ($ref, $p, undef, $s2) = pair();
+	report($ref, 20.0);
+	report($p, 20.0 - $s2->{startSec} + 0.9);
+	Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+	is_deeply $ref->{calls}, [], 'the reference plays on';
+	is_deeply [map { $_->[0] } @{ $p->{calls} }], ['pause'], 'no third player to tell: it waits';
+};
+
 subtest 'a reference that fell behind the ring buffer is restarted, not followed' => sub {
 	# seen in the soak test (#12): the reference stalled until it played over 60 s behind live; a
 	# restart of the other cannot reach its position, starts on the oldest frame and repeats every 15 s

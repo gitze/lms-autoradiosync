@@ -278,6 +278,18 @@ sub _timedLost {
 	$client->controller->playerBufferReady($client);
 }
 
+# the other players read $delta too (their last AGREE_LARGE readings' median is closer to it than to 0): the reference moved.
+# None to ask (two players): it cannot tell, and the one ahead follows the reference as before
+sub agreed {
+	my ($delta, @others) = @_;
+	my @votes = grep { @{ $_->{deltas} } >= AGREE_LARGE } @others or return;
+	for (@votes) {
+		my @d = sort { $a <=> $b } @{ $_->{deltas} }[ -AGREE_LARGE() .. -1 ];
+		return if abs(($d[ $#d / 2 ] + $d[ @d / 2 ]) / 2 - $delta) > $delta / 2;
+	}
+	return 1;
+}
+
 sub _tick {
 	my $now = Time::HiRes::time();
 	Slim::Utils::Timers::setTimer(undef, $now + TICK, \&_tick);
@@ -290,19 +302,23 @@ sub _tick {
 
 		my ($ref, $refPos) = reference($station) or next;
 		Scalar::Util::weaken($station->{ref} = $ref);    # shown on the admin page; not a reason to keep a stream (#28)
-		# native players first: one ahead of a stalled reference moves the reference, before a bridge follows it (a bridge never does)
-		for my $l (sort { bridge($a) <=> bridge($b) } @listeners) {
-			next if $l == $ref || ($l->{settle} || 0) > $now;
-			my $client = $l->{client};
-			next unless $prefs->client($client)->get('maintainSync');
-
+		# every player's reading first: each decision below can then ask the others' of this tick (#57)
+		my @read;
+		for my $l (@listeners) {
+			next if $l == $ref || ($l->{settle} || 0) > $now || !$prefs->client($l->{client})->get('maintainSync');
 			my $pos = position($l);
 			next unless defined $pos;
-
 			# play points are noisy (+-20 ms on TECHO5) and can be off by seconds now and then
 			my $seen = $l->{deltas} ||= [];
 			push @$seen, $pos - $refPos;
 			shift @$seen while @$seen > AVG_N;
+			push @read, $l;
+		}
+
+		# native players first: one ahead of a stalled reference moves the reference, before a bridge follows it (a bridge never does)
+		for my $l (sort { bridge($a) <=> bridge($b) } @read) {
+			my $client = $l->{client};
+			my $seen = $l->{deltas};
 
 			# a joiner's readings are its start-up miss and agree from the first or second one on (the first can be
 			# off by 0.3 s): act on the first JOIN_N that agree, not 8-15 s later with the next players joining (home: 5 s apart)
@@ -336,7 +352,9 @@ sub _tick {
 			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift
 			# behind live with every stall until the reference falls out of the station buffer (seen in the spike, #7)
 			my ($who, $other) = ($l, $ref);
-			if (!$join && $delta > LARGE && bridge($l) <= bridge($ref) && $prefs->client($ref->{client})->get('maintainSync')) {    # a bridge never moves a native player
+			# under a second it may as well run ahead itself: the reference moves only if all the others read the same (#57)
+			if (!$join && $delta > 0 && ($delta > LARGE || agreed($delta, grep { $_ != $l } @read))
+				&& bridge($l) <= bridge($ref) && $prefs->client($ref->{client})->get('maintainSync')) {    # a bridge never moves a native player
 				($who, $other, $delta) = ($ref, $l, -$delta);
 				$client = $ref->{client};
 			}
