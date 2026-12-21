@@ -636,6 +636,25 @@ Other players and plugins, offset spike1/spike2 where two play:
 - Planet Radio builds each stream URL with the current Unix time (`skey`), so every player is alone on its own station (#58).
 - Not covered: Chromecast, a real phone app (the app calls were sent as JSON-RPC), Material's UI (not installed; the track source follows from the handler names, #10).
 
+## MP3 decoders: libmad and mpg123 at a join (#61, 2026-12-21)
+
+The TECHO5 Echos' squeezelite is built with mpg123 only. ARS counts the frames a join loses as libmad loses them (`Align::lostFrames`, #34). Offline, without players: 20 s of SRF 3 (MP3 128k, 48 kHz), cut at 20 frames, each cut decoded with madplay (libmad) and mpg123.
+
+```sh
+cd spike/decoders && docker build -t dec61 . && curl -sL -m 25 -o srf3.mp3 http://stream.srg-ssr.ch/srgssr/srf3/mp3/128
+docker run --rm -v "$PWD":/w -v "$PWD/../../AutoRadioSync/..":/ars dec61 python3 -I /w/cuts.py /w/srf3.mp3 20    # /ars must hold Plugins/AutoRadioSync/Align.pm
+docker run --rm -v "$PWD":/w -v "$PWD/../../AutoRadioSync/..":/ars dec61 python3 -I /w/patch.py /w/srf3.mp3
+```
+
+| | Result |
+|---|---|
+| mpg123 against libmad, 20 cuts | mpg123 puts out exactly `lostFrames` frames more at the start, 20 of 20: 1 frame (24 ms) 11×, 2 frames (48 ms) 9× |
+| Those frames' side info blanked (no main data; `main_data_begin` at most the reservoir there is) | both put out all frames, the blanked ones silent (≤ 2 LSB dither), the audio after them as libmad's without the patch (≤ 6 LSB) and the two in step (≤ 4 LSB), 20 of 20 |
+
+mpg123 decodes a frame whose bit reservoir is missing with what it has and pads it to full length (`layer3.c` 174, `libmpg123.c` 954); libmad drops it. So an mpg123 player on the relay plays 1–2 frames later than the loop thinks, a new amount at each join. A Lyrion sync group starts all its players on the same byte: equal players lose the same frames there.
+
+`codec.sh` (spike1 libmad, spike2 libmad or with `SPIKE2_OPTS="-c mpg"` mpg123; 8 joins each): both libmad, relay: −0.4 … +1.5 ms, once −14.1 ms (the page showed +14, under the 20 ms the loop acts on); sync group: +7.6 / +0.5 / −6.6 ms in turn. With `-c mpg`, Debian's squeezelite had gaps of seconds also outside the relay, so its runs say nothing.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
