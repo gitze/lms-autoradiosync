@@ -86,6 +86,9 @@ Yes: untick it on the Auto Radio Sync settings page (see Settings).
 **Two players play the same station but echo, and the settings page shows each as *direct stream*.**
 They play it from two different addresses, so the plugin sees two stations. This happens when one was started from a favourite and the other from an address of one of the station's servers, for example a favourite saved while the station was playing. Start both from the same favourite or menu entry.
 
+**The settings page shows a few milliseconds, but I still hear a slight echo.**
+The plugin only knows when a player says it plays, and some players put out the sound later than they say. Set *Player settings → Synchronization → Player Audio Delay* on the player that sounds later; the plugin then starts and corrects it that much earlier. Only values of 0 and up are allowed, so it always goes on the later player. At the maintainer's home, squeezelite players (piCorePlayer, Echo devices with a squeezelite add-on) needed about 70 ms to sound together with a Squeezebox Radio and an AirPlay speaker, judged by ear. Start there and adjust in steps of 10 to 20 ms.
+
 **Two players still sound out of step. What can I send you?**
 A screenshot of the Auto Radio Sync settings page and the server log with more detail: set *Settings → Logging → plugin.autoradiosync* to *Info*, play for a minute, and attach `server.log` to an [issue](https://github.com/gitze/lms-autoradiosync/issues). Say which player types they are.
 
