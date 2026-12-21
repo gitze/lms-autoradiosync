@@ -36,7 +36,6 @@ use constant SETTLE     => 2.0;    # wait after a correction before judging the 
 use constant JOIN_N     => 2;      # a joiner: act on its first this many readings if they agree within AGREE
 use constant AVG_N      => 8;      # small offsets: average this many readings ...
 use constant SIGNIFICANT => 3;     # ... and act only if the mean is this many standard errors from 0
-use constant ACT        => 0.020;  # ... and at least this far off: a player's readings hold an error of up to ~14 ms for seconds (#38)
 use constant AGREE      => 0.030;  # large offsets: readings must lie within this many seconds of each other
 use constant LARGE      => 1.0;    # offsets above this (s) ...
 use constant AGREE_LARGE => 4;     # ... need this many readings in a row that agree (#53)
@@ -346,7 +345,7 @@ sub _tick {
 			my $lead = delete $l->{lead};
 			learn($client, $l->{late}, $delta, $l->{cold}) if defined $lead && abs($delta) <= MAX_MISS;
 			if (abs($mean) <= LARGE) {
-				next if abs($delta) < ACT || abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise
+				next if abs($mean) < SIGNIFICANT * sqrt($var / AVG_N);    # not distinguishable from noise; the threshold is the player's minSyncAdjust (#63)
 			}
 
 			# far ahead of the reference: the reference stalled. It catches up; the others following it back would drift

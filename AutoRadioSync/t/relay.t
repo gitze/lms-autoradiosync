@@ -68,8 +68,8 @@ subtest 'a new listener starts on a frame just ahead of where the others play' =
 
 # 417-byte MP3 frames (128k, 44.1 kHz, stereo, no CRC): 381 bytes of main data after header and side info,
 # 1152 / 44100 s each, frame k from (k - 1) * 26.122 ms. A frame's main data begins main_data_begin bytes back
-# in the frames before it (bit reservoir); $mdb gives it per frame. Tag in byte 10. A second player joins
-# 0.3 s ahead of the first; it reports 1 s played. Returns its first frame and its position.
+# in the frames before it (bit reservoir); $mdb gives it per frame. Tag in byte 10 on, past the side info in byte 40. A second player joins
+# 0.3 s ahead of the first; it reports 1 s played. Returns its first frame, its position and what it got.
 my $reservoir = sub {
 	my ($name, $mdb) = @_;
 	my ($p1, $p2) = map { FakeLyrion::Client->new("$name$_") } 1, 2;
@@ -84,25 +84,29 @@ my $reservoir = sub {
 	my $audio = FakeLyrion::drain($s2);
 	$now = Time::HiRes::time();    # a play point from after its stream started
 	$p2->{pp} = [$now, $now - 1.0, 1.0];
-	return (ord substr($audio, 10, 1), Plugins::AutoRadioSync::Plugin::position($s2));
+	return (ord substr($audio, 40, 1), Plugins::AutoRadioSync::Plugin::position($s2), $audio);
 };
+my $mdbOf = sub { unpack('n', substr($_[0], 417 * $_[1] + 4, 2)) >> 7 };    # main_data_begin of the k-th frame sent (from 0)
 
 # A decoder cannot decode the first frame it gets (its reservoir is missing), nor the next ones while their
-# reservoir reaches back before it; libmad drops them. Its elapsed starts at the first frame it plays.
-subtest 'an MP3 player that cannot decode its first frames: its position counts from the first frame it plays' => sub {
-	# frame 1 starts a fresh reservoir: the first player plays from 0 s, the second starts at 2.3 s on frame 90.
-	# Frame 91 begins 400 bytes back, more than frame 90 holds: it loses 90 and 91 and plays from frame 92.
-	my ($first, $pos) = $reservoir->('reservoir', sub { $_[0] == 1 ? 0 : $_[0] == 91 ? 400 : 20 });
+# reservoir reaches back before it: libmad drops them, mpg123 plays them padded, 1-2 frames later (#62).
+# The relay sends them without main data, as silence for every decoder: elapsed counts from the first frame sent.
+subtest 'an MP3 player that cannot decode its first frames gets them blanked; its position counts from the first frame' => sub {
+	# frame 1 starts a fresh reservoir. Frame 91 begins 400 bytes back, more than frame 90 holds: 90 and 91 are blanked
+	my ($first, $pos, $audio) = $reservoir->('reservoir', sub { $_[0] == 1 ? 0 : $_[0] == 91 ? 400 : 20 });
 	is $first, 90, 'first frame is frame 90';
-	cmp_ok abs($pos - (91 * 1152 / 44100 + 1.0)), '<', 0.001, 'position: frame 92 + 1 s';
+	cmp_ok abs($pos - (89 * 1152 / 44100 + 1.0)), '<', 0.001, 'position: frame 90 + 1 s';
+	is_deeply [map { $mdbOf->($audio, $_) } 0 .. 2], [0, 381, 20], 'frames 90, 91 blanked within the reservoir there is; 92 as sent by the station';
+	is substr($audio, 6, 30), "\0" x 30, 'no main data in the first';
+	is substr($audio, 417 * 2 + 4, 32), pack('n', 20 << 7) . "\0" x 4 . chr(92) x 26, 'frame 92 unchanged';
 };
 
 subtest 'an MP3 station where every join loses two frames' => sub {
-	# every frame begins 460 bytes back (the spike's test station): the first player plays from frame 3
-	# (52.2 ms), so it is at 2.052 s and the second starts on frame 92 (2.377 s) and plays from frame 94
-	my ($first, $pos) = $reservoir->('fullreservoir', sub { 460 });
-	is $first, 92, 'first frame is frame 92';
-	cmp_ok abs($pos - (93 * 1152 / 44100 + 1.0)), '<', 0.001, 'position: frame 94 + 1 s';
+	# every frame begins 460 bytes back (the spike's test station): both players get two blanked frames first
+	my ($first, $pos, $audio) = $reservoir->('fullreservoir', sub { 460 });
+	cmp_ok abs($pos - (($first - 1) * 1152 / 44100 + 1.0)), '<', 0.001, 'position: its first frame + 1 s';
+	cmp_ok abs(($first - 1) * 1152 / 44100 - 2.3), '<', 0.027, 'first frame 0.3 s ahead of the first player, which counts from frame 1 too';
+	is_deeply [map { $mdbOf->($audio, $_) } 0 .. 2], [0, 381, 460], 'two frames blanked, the third as sent';
 };
 
 subtest 'a player with a start delay starts that much further ahead' => sub {

@@ -636,6 +636,49 @@ Other players and plugins, offset spike1/spike2 where two play:
 - Planet Radio builds each stream URL with the current Unix time (`skey`), so every player is alone on its own station (#58).
 - Not covered: Chromecast, a real phone app (the app calls were sent as JSON-RPC), Material's UI (not installed; the track source follows from the handler names, #10).
 
+## MP3 decoders: libmad and mpg123 at a join (#61, 2026-12-21)
+
+The TECHO5 Echos' squeezelite is built with mpg123 only. ARS counts the frames a join loses as libmad loses them (`Align::lostFrames`, #34). Offline, without players: 20 s of SRF 3 (MP3 128k, 48 kHz), cut at 20 frames, each cut decoded with madplay (libmad) and mpg123.
+
+```sh
+cd spike/decoders && docker build -t dec61 . && curl -sL -m 25 -o srf3.mp3 http://stream.srg-ssr.ch/srgssr/srf3/mp3/128
+docker run --rm -v "$PWD":/w -v "$PWD/../../AutoRadioSync/..":/ars dec61 python3 -I /w/cuts.py /w/srf3.mp3 20    # /ars must hold Plugins/AutoRadioSync/Align.pm
+docker run --rm -v "$PWD":/w -v "$PWD/../../AutoRadioSync/..":/ars dec61 python3 -I /w/patch.py /w/srf3.mp3
+```
+
+| | Result |
+|---|---|
+| mpg123 against libmad, 20 cuts | mpg123 puts out exactly `lostFrames` frames more at the start, 20 of 20: 1 frame (24 ms) 11×, 2 frames (48 ms) 9× |
+| Those frames' side info blanked (no main data; `main_data_begin` at most the reservoir there is) | both put out all frames, the blanked ones silent (≤ 2 LSB dither), the audio after them as libmad's without the patch (≤ 6 LSB) and the two in step (≤ 4 LSB), 20 of 20 |
+
+mpg123 decodes a frame whose bit reservoir is missing with what it has and pads it to full length (`layer3.c` 174, `libmpg123.c` 954); libmad drops it. So an mpg123 player on the relay plays 1–2 frames later than the loop thinks, a new amount at each join. A Lyrion sync group starts all its players on the same byte: equal players lose the same frames there.
+
+`codec.sh` (spike1 libmad, spike2 libmad or with `SPIKE2_OPTS="-c mpg"` mpg123; 8 joins each): both libmad, relay: −0.4 … +1.5 ms, once −14.1 ms (the page showed +14, under the 20 ms the loop acts on); sync group: +7.6 / +0.5 / −6.6 ms in turn. With `-c mpg`, Debian's squeezelite had gaps of seconds also outside the relay, so its runs say nothing.
+
+## Blanked join frames and Lyrion's threshold (#62, #63, 2026-12-21)
+
+Plugin at 613850a, Lyrion 9.1.1, ars-spike. "Before" is c18361d (or the #61 runs above).
+
+```sh
+docker run --rm -v "$PWD":/w -v "$PWD/../../AutoRadioSync/..":/ars dec61 python3 -I /w/relay.py /w/srf3.mp3   # in decoders/, as above
+./check.sh 9.1.1
+EXTRA=1 docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --build; ./codec.sh mad62 ars 8
+EXTRA=1 docker compose -f docker-compose.yml -f docker-compose.airplay.yml -f docker-compose.load.yml up -d --build
+P2=<bridge id> ./codec.sh air62srf ars 6; P2=<bridge id> ./codec.sh air62live ars 6 http://radio:8000/live.mp3
+```
+
+| Check | Result |
+|---|---|
+| `decoders/relay.py`: the plugin's `Align::blank` on 20 SRF 3 cuts, madplay and mpg123 | 20/20: all 300 frames out of both, blanked frames silent (≤ 2 LSB), after them libmad's unblanked audio (≤ 6 LSB), the two in step (≤ 4 LSB) |
+| `check.sh 9.1.1` (test station, every frame 460 bytes back: 2 blanked frames per start) | PASS; −0.2 ms after the late join, +0.3 ms after pause/play |
+| SRF 3, two libmad squeezelite, 8 joins, 25 s after each | −1.7 … +0.3 ms (before: −0.4 … +1.5 ms, once −14.1 ms left alone under 20 ms) |
+| SRF 3, the same, 10 min steady (`measure.py 15 40 0`) | +0.2 ms throughout, no correction |
+| SRF 3, AirPlay bridge joins spike1, 6 joins | −5.9 … +2.0 ms; timed start −1 / +3 ms off |
+| Test station, AirPlay bridge, 6 joins | −8.2 … +2.8 ms after the loop's correction |
+
+- Corrections with the threshold at the players' `minSyncAdjust` (10 ms on squeezelite, 30 on the bridge): `extra3` (unrecorded) got a 17 ms pause and two 10 ms skips in 28 min, in the same direction, no back and forth. The spike's play points are clean; TECHO5's (#38) are not, see the README FAQ.
+- On the test station the bridge gets no timed start (no "is ready" in the log), lands 1.1–1.2 s late and is skipped 5 s later. The same on c18361d (4 joins, −1106 … −1194 ms): not from #62/#63; on SRF 3 its timed start works (#64). Cause: the test radio's 2 s connect burst leaves the first listeners on a fresh relay about 5 s behind live, less than the bridge's 5.8 s; with `BURST=6` 4 of 4 bridge joins got their timed start (−3.5 … +0.7 ms, no skip). Documented, not changed.
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

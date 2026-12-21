@@ -55,7 +55,7 @@ sub frameStart {
 # frames a decoder loses when a stream starts with the frame at $i (undef: the buffer ends first).
 # Stations fill every MP3 frame's bit reservoir (main_data_begin > 0), so the first frame never decodes,
 # nor any frame whose main data begins before the first frame's (libmad: layer3.c, the reservoir grows by
-# each frame's main data space while frames fail). Its elapsed starts after them (#34). ADTS: none.
+# each frame's main data space while frames fail). The relay blanks them (blank, #62). ADTS: none.
 sub lostFrames {
 	my ($bufref, $i) = @_;
 	my ($have, $lost) = (0, 0);
@@ -70,6 +70,42 @@ sub lostFrames {
 		$lost++;
 		$i += $len;
 	}
+}
+
+# copy of the $n frames from $i (those lostFrames counts) that every decoder plays, as silence: no main data,
+# main_data_begin at most the reservoir there is (libmad drops a reservoir larger than a frame asks for).
+# The bytes stay, so the frames after them find their reservoir. mpg123 plays lost frames padded instead of
+# dropping them, 1-2 frames late (#62)
+sub blank {
+	my ($bufref, $i, $n) = @_;
+	my ($out, $have) = ('', 0);
+	for (1 .. $n) {
+		my $len = frameLength($bufref, $i);
+		my $f   = substr($$bufref, $i, $len);
+		my ($b1, $b3) = unpack 'x C x C', $f;
+		my $crc = $b1 & 1 ? 0 : 2;
+		my $si  = ($b3 >> 6) == 3 ? 17 : 32;
+		my $mdb = unpack('n', substr($f, 4 + $crc, 2)) >> 7;
+		substr($f, 4 + $crc, $si) = pack('n', ($mdb < $have ? $mdb : $have) << 7) . "\0" x ($si - 2);
+		substr($f, 4, 2) = pack('n', crc16(substr($f, 2, 2) . substr($f, 6, $si))) if $crc;
+		$have += $len - 4 - $crc - $si;
+		$out .= $f;
+		$i += $len;
+	}
+	return $out;
+}
+
+# CRC-16 of an MPEG audio frame: polynomial 0x8005, start 0xFFFF
+sub crc16 {
+	my $c = 0xFFFF;
+	for my $byte (unpack 'C*', $_[0]) {
+		for my $k (reverse 0 .. 7) {
+			my $bit = (($byte >> $k) & 1) ^ ($c >> 15);
+			$c = ($c << 1) & 0xFFFF;
+			$c ^= 0x8005 if $bit;
+		}
+	}
+	return $c;
 }
 
 # station position in seconds of a player that started at station time $startSec

@@ -16,6 +16,7 @@ services:
     environment:
       - DRIFT_RATE    # e.g. 44101: spike2 plays on its own, faster clock (players/start.sh)
       - ALSA          # squeezelite -a for spike1/spike2, default 400:4 (players/start.sh)
+      - SPIKE2_OPTS    # e.g. "-c mpg": spike2 decodes MP3 with mpg123, as the TECHO5 Echos (players/start.sh)
       - PULSE_LATENCY_MSEC    # e.g. 30: the players' PulseAudio latency, near a sound card's
     volumes:
       - ./out:/out

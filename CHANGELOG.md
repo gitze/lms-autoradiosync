@@ -17,6 +17,8 @@
 - When the player the others follow stalls for a few seconds, an AirPlay speaker no longer pauses along with it and then jumps back.
 - When the player the others follow stalls for under a second, the others no longer go quiet with it, as long as three or more players share the station: it catches up with them instead.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
+- Echo devices with the squeezelite add-on, and other players that decode MP3 the same way, no longer play a few hundredths of a second late after tuning in. If you set *Player Audio Delay* to about 70 ms on them, as the README suggested, set it back to 0.
+- Differences from 10 ms on are now corrected, as in a Lyrion sync group, instead of only from 20 ms. The plugin uses each player's *Minimum sync adjustment* (Player settings → Synchronization). If the settings page shows a player's offset wandering by a few milliseconds and it is corrected back and forth, raise that value on it, for example to 20 ms.
 
 ### Decisions
 
@@ -28,6 +30,7 @@
 
 - In about 1 of 10 starts of a TuneIn station with an ad before it, Lyrion itself stops the radio after the ad, with or without this plugin. Pressing play again helps. The fix is proposed to Lyrion.
 - With only two players on a station, when one stalls for under a second the other may go quiet for up to a second too: the plugin cannot tell which of the two moved.
+- An AirPlay speaker that tunes in to a station others already play can start about a second late on stations that send little audio at once when connected. It is put in step about 5 seconds later. SRF 3, for example, is not affected.
 
 ## 1.0.0
 
