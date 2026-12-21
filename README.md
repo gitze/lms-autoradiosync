@@ -10,7 +10,7 @@ When the kitchen and the living room play the same station, you hear an echo: ea
 
 AutoRadioSync makes this invisible:
 
-- **Same station, same moment.** Start a station on any player. If another player is already playing it, both play in step. No grouping, no setup.
+- **Same station, same moment.** Start a station on any player. If another player is already playing it, the new one starts right in step with it. No grouping, no setup.
 - **Nothing else is shared.** Pause, stop, volume, power and switching station only affect the player you use. The others keep playing.
 - **Alone, nothing changes.** A player alone on a station plays it exactly as without the plugin. When a second room tunes in, the first one goes quiet once for 1 to 1.5 seconds and then plays in step with it; the same when it is left alone again. A third room tunes in without a gap for the others.
 - **Pause, then play** brings you back in step with the others, like a radio.
@@ -20,7 +20,7 @@ AutoRadioSync makes this invisible:
 - Lyrion Music Server 9 (9.0 or newer)
 - Squeezebox-protocol players: Squeezebox hardware (Touch, Radio, Boom, Classic, Transporter), squeezelite, piCorePlayer, SqueezeAMP
 - AirPlay speakers connected through the AirPlay bridge (squeeze2raop)
-- Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser, RadioNet and your favorites, the AAC and MP3 channels of Radio Paradise, and live stations of plugins such as SverigesRadio)
+- Internet radio stations streamed as MP3 or AAC over HTTP/HTTPS (most stations, including those from TuneIn, Radio Browser, RadioNet and your favorites, the AAC and MP3 channels of Radio Paradise, and live stations of plugins such as SverigesRadio and Planet Radio)
 
 A player Lyrion converts the stream for (a bitrate limit, or a format it cannot play) takes part too, but sounds about 25 to 40 ms later than the others: the time the converter needs. *Player settings → Synchronization → Player Audio Delay* on that player (e.g. 37 for a 112 kbps limit) brings it closer.
 
@@ -28,7 +28,7 @@ Everything else keeps playing exactly as today, just without sync:
 
 - players connected through the UPnP/DLNA or Chromecast bridge (they cannot report or correct their position precisely enough)
 - players you grouped yourself in Lyrion (they stay in sync with each other, as before)
-- HLS/DASH stations, and stations of plugins that fetch or track the stream themselves (e.g. BBC Sounds, PlayHLS, Times Radio, Virgin Radio, the lossless channels of Radio Paradise)
+- HLS/DASH stations, and stations of plugins that fetch or track the stream themselves (e.g. BBC Sounds, PlayHLS, Times Radio, Virgin Radio, the lossless channels of Radio Paradise). With *plugin.autoradiosync* logging set to *Info*, the server log lists such plugin stations when Lyrion starts.
 
 ## Installation
 
@@ -60,7 +60,7 @@ When the beta becomes a normal release, Lyrion offers that as usual. To stop tes
 
 ## Settings
 
-*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as keeping players in sync and the smallest correction. How long a player takes to start it learns from the player's joins; the player's start delay is only its first guess. The learnt times are kept per player in the plugin's preferences (`startup`, and `startupCold` for a start after 30 s or more without playing). To have a player learn afresh, set them to 0 with the CLI command `<player MAC> playerpref plugin.autoradiosync:startup 0` (and the same for `startupCold`).
+*Settings → Auto Radio Sync* lists every player it can sync (Squeezebox-protocol players and AirPlay bridge players; not group players or UPnP/Chromecast bridges) with a checkbox, ticked by default. Untick a player to take it out of the relay; it then plays radio directly, as without the plugin, from the next time a station starts. The same switch is on each player's settings page (*Player settings → Auto Radio Sync → Don't sync this player*). Otherwise AutoRadioSync uses the sync settings each player already has (*Player settings → Synchronization*), such as keeping players in sync and the smallest correction. A player that tunes in is started together with the others, earlier by its start delay and by how late it played on its earlier joins, which the plugin learns. The learnt times are kept per player in the plugin's preferences (`late`, and `lateCold` for a start after 30 s or more without playing). To have a player learn afresh, set them to 0 with the CLI command `<player MAC> playerpref plugin.autoradiosync:late 0` (and the same for `lateCold`).
 
 The same page shows, for each station, the players listening to it. A player alone on a station shows *direct stream*: it plays the station as without the plugin until a second player tunes in. Of two or more, one is the reference, the others show their averaged offset from it in milliseconds (+ ahead, − behind) and how often they were corrected. A few milliseconds are normal: offsets under 20 ms are not corrected, as the positions players report are not more exact than that. Each player usually needs one or two corrections when it joins and none after that.
 
