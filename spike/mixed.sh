@@ -67,8 +67,7 @@ ev "start: air1=${ID[air1]} air2=${ID[air2]} rounds=$rounds chaos=$chaos seed=$s
 
 $C exec -T -u player players track.py 36000 0.05 > out/$tag.track 2>&1 &
 
-for r in $(seq "$rounds"); do
-	ev "=== round $r"
+round() {
 	play spike1 A; settle 40                 # alone: direct (#50)
 	play spike2 A; settle 45                 # hand-over to the relay
 	play air1 A; settle 45                   # a bridge joins (timed start, #51)
@@ -100,7 +99,19 @@ for r in $(seq "$rounds"); do
 	stop spike1; settle 10
 	ev "all four at once"; at_once A spike1 spike2 air1 air2; settle 60
 	stopall; settle 10
-done
+}
+ref57() {    # ROUND=ref57: only the reference stalling under a second, and what must stay as it is (#57)
+	# spike2 alone first, spike1 joins: spike1 ends up the reference (its stream is the older one after the hand-over)
+	play spike2 A; settle 40; play spike1 A; settle 45; play air1 A; settle 45; play air2 A; settle 45
+	for i in 1 2 3; do stall spike1 1.2; settle 45; done
+	# spike2 alone reads 0.5 s ahead: the others' playDelay goes up (Lyrion's playDelay is >= 0)
+	ev "spike2 reads 0.5 s ahead"; for p in spike1 air1 air2; do lms ${ID[$p]} playerpref playDelay 500; done; settle 30
+	ev "spike2 reads right"; for p in spike1 air1 air2; do lms ${ID[$p]} playerpref playDelay 0; done; settle 30
+	stall spike1 2.5; settle 45
+	stall spike1 12; settle 60
+	stopall; settle 10
+}
+for r in $(seq "$rounds"); do ev "=== round $r"; ${ROUND:-round}; done
 
 # chaos: random events on random players for edge cases nobody scripted
 ev "=== chaos"
