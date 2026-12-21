@@ -83,6 +83,9 @@ The plugin leaves them alone: players in a sync group, and group players of the 
 **Can I exclude a player?**
 Yes: untick it on the Auto Radio Sync settings page (see Settings).
 
+**Two players play the same station but echo, and the settings page shows each as *direct stream*.**
+They play it from two different addresses, so the plugin sees two stations. This happens when one was started from a favourite and the other from an address of one of the station's servers, for example a favourite saved while the station was playing. Start both from the same favourite or menu entry.
+
 **Two players still sound out of step. What can I send you?**
 A screenshot of the Auto Radio Sync settings page and the server log with more detail: set *Settings → Logging → plugin.autoradiosync* to *Info*, play for a minute, and attach `server.log` to an [issue](https://github.com/gitze/lms-autoradiosync/issues). Say which player types they are.
 
