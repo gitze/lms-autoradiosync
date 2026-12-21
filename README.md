@@ -77,6 +77,9 @@ All players listening to it stop at the same moment. Lyrion reconnects as it doe
 **Why does a player go quiet for a moment?**
 When a second player tunes in to the station it plays alone, it switches to the shared stream: 1 to 1.5 seconds of silence, once. The same when the other player stops and it is left alone again. A player that fell more than a second behind the others catches up by skipping what it holds in its buffer. If its buffer is too small for that, or it is more than 10 s behind (for example after a long stall), it restarts the station at the others' position instead: a short gap.
 
+**What about Lyrion sync groups and group players?**
+The plugin leaves them alone: players in a sync group, and group players of the Groups plugin, play the station as Lyrion does. They are not in step with players the plugin syncs: a sync group is about 0.1 s apart from them, a group player about 3 s (the plugin plays a little behind live, see above). In rooms within earshot, sync the same station either all through the plugin or all in one Lyrion group.
+
 **Can I exclude a player?**
 Yes: untick it on the Auto Radio Sync settings page (see Settings).
 
