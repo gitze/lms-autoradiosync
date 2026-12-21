@@ -15,6 +15,7 @@
 - A player that tunes in, or plays again after a pause, is in step after about 3 seconds instead of about 9.
 - A player that falls more than a second behind (a short network or CPU hiccup) is back in step after about 5 seconds instead of about 15.
 - When the player the others follow stalls for a few seconds, an AirPlay speaker no longer pauses along with it and then jumps back.
+- When the player the others follow stalls for under a second, the others no longer go quiet with it, as long as three or more players share the station: it catches up with them instead.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
 
 ### Decisions
@@ -26,7 +27,7 @@
 ### Known issues
 
 - In about 1 of 10 starts of a TuneIn station with an ad before it, Lyrion itself stops the radio after the ad, with or without this plugin. Pressing play again helps. The fix is proposed to Lyrion.
-- When the player the others follow stalls for under a second, the others go quiet for up to a second too. Being worked on.
+- With only two players on a station, when one stalls for under a second the other may go quiet for up to a second too: the plugin cannot tell which of the two moved.
 
 ## 1.0.0
 

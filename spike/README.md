@@ -579,6 +579,17 @@ Scripted rounds on ars-spike with local `main` and the fixes for #55 and #56: ru
   - A station stall of 11 s gave 1.5–2.3 s gaps, and the players took 28 s to get back in sync.
   - A 0.8 s stall of spike2 also gave spike1 a 0.5 s gap (#57).
 
+`ROUND=ref57 ./mixed.sh <tag> 3 0` runs only the reference's short stalls (#57, 2026-12-21, ars-spike). spike1 is the reference there. air1 dropped off in every run (Lyrion: disconnected, on `main` too), so spike1, spike2 and air2 played.
+
+| Step | `main` (3 rounds) | #57 fix (5 rounds) |
+|---|---|---|
+| spike1 (the reference) stalls 1.2 s, 9 / 15 times | spike2 and air2 pause 0.88–0.95 s each time; spike2's gap 0.88–0.95 s | spike1 skips 0.79–0.95 s; no other player is touched, no gap |
+| In sync after it | 10–11 s | 6–9 s |
+| spike2 reads 0.5 s ahead (the others' playDelay 500 ms), then right again | spike2 pauses 0.5 s, then skips 0.5 s | the same |
+| spike1 stalls 2.5 s / 12 s | spike1 skips 2.27 s / restarts | the same |
+
+Settled offsets after the 1.2 s stalls: 0–7 ms on `main`, 0–11 ms with the fix.
+
 ## Groups and other players beside the relay (#24, 2026-12-21)
 
 `docker-compose.groups.yml` adds extra squeezelite for sync groups and a UPnP renderer (gmediarender, fake sink). Groups, UPnPBridge, PlanetRadio, SverigesRadio and TimesRadio come from Manage Plugins, as a user installs them. Each script ran with the plugin enabled, then disabled with a server restart, as in #10. ars-spike, Lyrion latest, local `main` with #55/#56.
