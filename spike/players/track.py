@@ -15,17 +15,27 @@ import os, subprocess, sys, time
 import numpy as np
 
 RATE, STEP, WIN, SEG, BACK = 44100, 2, 30, 4, 17    # s; the piece is x[-BACK : -BACK+SEG]
+DEC = 8    # samples in the moving mean offset() correlates
 NAMES = os.environ.get("REC", "spike1 spike2").split()
 
 
 def offset(ref, x):
-    """(ms, quality): where the piece x (taken BACK s before the end of ref's window) lies in ref."""
+    """(ms, quality): where the piece x (taken BACK s before the end of ref's window) lies in ref.
+    On a moving mean of 8 samples: shairport-sync stretches its audio by a frame now and then, and unsmoothed
+    one frame's shift already splits the peak of the noise (the bridges read quality 0.2-0.3 instead of 0.6-0.9)."""
+    n0 = len(ref)
+    ref, x = smooth(ref), smooth(x)    # both 7 samples shorter at their ends: the lag stays
     m = len(x)
     n = 1 << (len(ref) + m).bit_length()
     c = np.fft.irfft(np.fft.rfft(ref, n) * np.conj(np.fft.rfft(x, n)), n)[:len(ref) - m + 1]
     k = int(np.argmax(c))
     q = c[k] / (np.linalg.norm(x) * np.linalg.norm(ref[k:k + m]) + 1e-9)
-    return ((len(ref) - BACK * RATE) - k) / RATE * 1000, q
+    return ((n0 - BACK * RATE) - k) / RATE * 1000, q
+
+
+def smooth(x):
+    c = np.cumsum(np.concatenate([[0.0], x]))
+    return (c[DEC:] - c[:-DEC]) / DEC
 
 
 def runs(silent):
