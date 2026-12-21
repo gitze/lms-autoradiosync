@@ -1,0 +1,7 @@
+# Group and outside-the-relay cases (#24): spike1, spike2 recorded, EXTRA more squeezelite for sync groups,
+# a UPnP renderer for the UPnPBridge plugin. Lyrion gets the Groups, UPnPBridge and radio plugins from the
+# plugin repository (groups.sh).
+# EXTRA=3 docker compose -f docker-compose.yml -f docker-compose.load.yml -f docker-compose.groups.yml up -d --build
+services:
+  upnp:
+    build: upnp
