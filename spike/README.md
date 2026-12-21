@@ -579,7 +579,7 @@ Scripted rounds on ars-spike with local `main` and the fixes for #55 and #56: ru
   - A station stall of 11 s gave 1.5–2.3 s gaps, and the players took 28 s to get back in sync.
   - A 0.8 s stall of spike2 also gave spike1 a 0.5 s gap (#57).
 
-`ROUND=ref57 ./mixed.sh <tag> 3 0` runs only the reference's short stalls (#57, 2026-12-21, ars-spike). spike1 is the reference there. air1 dropped off in every run (Lyrion: disconnected, on `main` too), so spike1, spike2 and air2 played.
+`ROUND=ref57 ./mixed.sh <tag> 3 0` runs only the reference's short stalls (#57, 2026-12-21, ars-spike). spike1 is the reference there. In these runs air1 dropped off (Lyrion: disconnected, on `main` too), so spike1, spike2 and air2 played: its shairport-sync ran beside squeeze2raop, which dropped it about 2 min after adding it. It now runs in its own container, as air2's.
 
 | Step | `main` (3 rounds) | #57 fix (5 rounds) |
 |---|---|---|
@@ -589,6 +589,8 @@ Scripted rounds on ars-spike with local `main` and the fixes for #55 and #56: ru
 | spike1 stalls 2.5 s / 12 s | spike1 skips 2.27 s / restarts | the same |
 
 Settled offsets after the 1.2 s stalls: 0–7 ms on `main`, 0–11 ms with the fix.
+
+With air1 in its own container, all four played (`main` with the fix, 3 rounds, run main6): at 9 stalls of spike1 it skipped 0.80–1.00 s, and spike2, air1 and air2 were not touched and had no gap. In sync after 7–9 s, settled offsets 0–6 ms. The 0.5 s reading, the 2.5 s and the 12 s stall behaved as above.
 
 ## Groups and other players beside the relay (#24, 2026-12-21)
 
