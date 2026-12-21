@@ -117,7 +117,7 @@ sub fail {
 	$log->warn("$station->{url}: $why, " . ($retry ? 'core retries it' : 'playing it directly'));
 	my @clients = map { $_->{client} } values %{ $station->{listeners} };
 	$station->close;    # its streams end (ProtocolHandler::sysread)
-	return if $retry;
+	return Plugins::AutoRadioSync::HTTP::dropped($station->{url}, @clients) if $retry;
 	$failed{ $station->{url} } = Time::HiRes::time();
 	restart($_) for @clients;
 }

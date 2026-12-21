@@ -189,4 +189,38 @@ subtest 'a TuneIn station: the newcomer takes the entry the first one plays' => 
 	delete $FakeLyrion::playlists{$tune};
 };
 
+# the station drops: the relay closes it, every stream ends, and core retries each player (#56)
+sub drop {
+	my $station = shift;
+	$_->{client}{streamingSong}{retryData} = 1 for values %{ $station->{listeners} };
+	$station->{http}{args}{onError}->($station->{http}, 'connect failed');
+	ok $station->{closed}, 'the station dropped';
+}
+
+subtest 'the station drops: the first retry is not alone, and nobody is restarted' => sub {
+	my $url = station();
+	my ($a, $b, $c) = (player(), player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	my $sa = replay($a);
+	my $sc = play($c, $url);
+	drop($sa->{station});
+	isa_ok replay($a, $sa), $RELAY, 'the first to retry';
+	isa_ok replay($b, $sb), $RELAY, 'the next';
+	isa_ok replay($c, $sc), $RELAY, 'the last';
+	is_deeply [map { @{ $_->{calls} } } $a, $b, $c], [], 'nobody restarted (a restart rescans the station while it is down)';
+};
+
+subtest 'the station drops for a player alone on the relay, or whose partner stopped: it retries as core' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	my $sa = replay($a);
+	drop($sa->{station});
+	$b->{stopped} = 1;
+	is replay($a, $sa), 'direct', 'the other one stopped meanwhile';
+	is_deeply $a->{calls}, [], 'not restarted';
+};
+
 done_testing;
