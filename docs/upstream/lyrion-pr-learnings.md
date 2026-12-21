@@ -20,6 +20,7 @@ He reviews alone and has little time. AI PRs are "cheap to do, but expensive to 
 - **Tests for big changes in critical places** (#1765, #1749 have a `t/*.t`).
 - **Say the risk**: what triggers the new code, and can it affect normal setups like plain radio stations (#1743).
 - **Base**: fixes go to `public/9.2`. 9.1 is "bug fixes only". He asks for a 9.1 rebase himself when he wants one (#1517).
+- **Sign off every commit** (`git commit -s`). The DCO bot fails a PR whose commits lack a `Signed-off-by:` line, and it can't be merged that way. We missed this on #1780 and #1781 and fixed it with `git commit --amend -s --no-edit` and a force-push.
 
 ## The code
 
@@ -41,6 +42,7 @@ He reviews alone and has little time. AI PRs are "cheap to do, but expensive to 
 
 - One PR per bug cause. Leave time between PRs.
 - PR text: problem, fix, test. A few lines each, no essay. Written or reworded by the user.
+- Commits with `git commit -s`. Check the PR's checks (`gh pr checks`) right after opening.
 - Diff without debug lines and without comment blocks. One `t/` test if it fits.
 - Be ready to answer his questions yourself, briefly.
 - No AI mention in PRs, commits or replies (user's decision, 2026-12-20).
