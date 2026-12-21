@@ -1,6 +1,6 @@
 Title: Don't stop a remote playlist when the playing entry gets replaced
 
-Base: `public/9.2`. Branch: `gitze/slimserver:fix-remote-playlist-next-entry` (f0e7f86, pushed 2026-12-20). Open the PR: https://github.com/LMS-Community/slimserver/compare/public/9.2...gitze:slimserver:fix-remote-playlist-next-entry?expand=1
+Base: `public/9.2`. Branch: `gitze/slimserver:fix-remote-playlist-next-entry` (f0e7f86). Opened 2026-12-21 as LMS-Community/slimserver#1780.
 
 The exact PR code also ran on the 9.2 spike: redirect 0 of 10, two players 0.2 s 0 of 10, TuneIn 0 of 10.
 

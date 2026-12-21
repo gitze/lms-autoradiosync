@@ -25,6 +25,9 @@ Drafts for [LMS-Community/slimserver](https://github.com/LMS-Community/slimserve
 
 ## Tested fix
 
+- #49: [pr-pause-during-track-start.md](pr-pause-during-track-start.md), opened as LMS-Community/slimserver#1781. 0 of 24 bad on 9.1.2 and 9.2.0 with the fix.
+- Remote playlist (#47, two players): [pr-remote-playlist.md](pr-remote-playlist.md), opened as LMS-Community/slimserver#1780.
+
 [fix-remote-playlist.diff](fix-remote-playlist.diff): both remote-playlist fixes, as tested on 9.2.0 (has one debug line, `fix47:`, to drop before a PR). Results in the two drafts.
 
 ## How they were tested
