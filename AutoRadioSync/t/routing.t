@@ -387,6 +387,7 @@ subtest 'at startup the relay goes in front of each such plugin, and out again a
 	is +(split /::/, $w)[1], 'FakeRadio', '... also by name: Material Skin shows the plugin named there as the track source';
 	ok eval "use $w (); 1", '... and loads the way core loads handlers (tryModuleLoad)' or diag $@;
 	is $PH->handlerForProtocol('timeslike'), 'Plugins::TimesLike::ProtocolHandler', 'timeslike:// as before';
+	ok +(grep { /^not relaying .*timeslike:\/\/ / } @FakeLyrion::info), '... and the log says so';
 	Plugins::AutoRadioSync::Plugin->shutdownPlugin;
 	is $PH->handlerForProtocol('fakeradio'), 'Plugins::FakeRadio::ProtocolHandler', 'the plugin\'s handler is back at shutdown';
 };

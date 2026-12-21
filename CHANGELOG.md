@@ -12,6 +12,7 @@
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
 - The plugin is now offered for Lyrion 9 only. A future Lyrion 10 will not install it until it has been tested there.
 - Players on the same Planet Radio station (for example Absolute Radio) now play in sync. Before, each one got its own stream.
+- At startup, the server log names the plugin stations that play without sync, such as Times Radio (log level Info).
 
 ## 1.0.0
 

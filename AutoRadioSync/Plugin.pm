@@ -89,7 +89,8 @@ sub postinitPlugin {
 		my $h = Slim::Player::ProtocolHandlers->handlerForProtocol($proto);
 		next unless $h && $h =~ /::/ && $h !~ /^(?:Slim|Plugins::AutoRadioSync)::/;
 		Slim::Player::ProtocolHandlers->loadHandler($proto);    # core loads handlers on first use
-		my $w = Plugins::AutoRadioSync::HTTP::wrap($h) or next;
+		my $w = Plugins::AutoRadioSync::HTTP::wrap($h)
+			or $log->info("not relaying live stations of $proto:// ($h): its plugin handles the stream itself"), next;
 		$log->info("relaying live stations of $proto:// ($h)");
 		$core{$proto} = $h;
 		Slim::Player::ProtocolHandlers->registerHandler($proto => $w);
