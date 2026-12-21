@@ -2,17 +2,31 @@
 
 ## Unreleased
 
-- A player alone on a station plays it as without the plugin: directly where it can, without the extra 3.5 s delay and without load on the server. When a second player tunes in to the same station, the plugin takes over: the first one goes quiet once for 1 to 1.5 seconds and then plays in step with it. When it is left alone again, it goes back to playing directly the same way.
-- The settings page shows a player alone on a station as *direct stream*.
-- The 3.5 s extra delay now applies only while two or more players share a station.
-- A player that tunes in, or plays again after a pause, is brought in step about 3 seconds after it starts, instead of about 9.
-- A player that tunes in to a station others already play, or plays again after a pause, now starts at the exact moment the others reach the same spot, as in a Lyrion sync group. AirPlay speakers start in step right away. Other players start much closer than before, so the correction a few seconds later is small or not needed. Sound starts about a quarter of a second later than before.
-- A player that falls more than a second behind (a short network or CPU hiccup) is back in step after about 5 seconds, instead of about 15.
+### New
+
+- **A player alone on a station plays it as without the plugin:** directly where it can, without the extra 3.5 s delay and without load on the server. The settings page shows it as *direct stream*. When a second player tunes in to the same station, the plugin takes over: the first one goes quiet once for 1 to 1.5 seconds and then plays in step with it. When it is left alone again, it goes back to playing directly the same way.
+- **Players start in step.** A player that tunes in to a station others already play, or plays again after a pause, starts at the moment the others reach the same spot, as in a Lyrion sync group. AirPlay speakers start in step right away; other players start close enough that the correction a few seconds later is small or not needed. Sound starts about a quarter of a second later than before.
+- **Planet Radio stations** (for example Absolute Radio) now play in sync. Before, each player got its own stream.
+- **Beta versions:** testers can get new versions before everyone else (see *Try a beta* in the README).
+- At startup, the server log names the plugin stations that play without sync, such as Times Radio (log level Info).
+
+### Fixed
+
+- A player that tunes in, or plays again after a pause, is in step after about 3 seconds instead of about 9.
+- A player that falls more than a second behind (a short network or CPU hiccup) is back in step after about 5 seconds instead of about 15.
 - When the player the others follow stalls for a few seconds, an AirPlay speaker no longer pauses along with it and then jumps back.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
-- The plugin is now offered for Lyrion 9 only. A future Lyrion 10 will not install it until it has been tested there.
-- Players on the same Planet Radio station (for example Absolute Radio) now play in sync. Before, each one got its own stream.
-- At startup, the server log names the plugin stations that play without sync, such as Times Radio (log level Info).
+
+### Decisions
+
+- **Lyrion 9 only.** The plugin is offered for Lyrion 9. A future Lyrion 10 will not install it until it has been tested there.
+- **Times Radio stays unsynced.** Its plugin reads the stream itself for show titles and artwork, which would be lost behind the plugin. It plays as without AutoRadioSync.
+- **Don't mix with Lyrion groups for one station.** Players you grouped in Lyrion, and group players of the Groups plugin, are left to Lyrion. A group player plays about 3 s apart from players this plugin syncs, so in rooms within earshot use either the plugin or one Lyrion group for a station.
+
+### Known issues
+
+- In about 1 of 10 starts of a TuneIn station with an ad before it, Lyrion itself stops the radio after the ad, with or without this plugin. Pressing play again helps. The fix is proposed to Lyrion.
+- When the player the others follow stalls for under a second, the others go quiet for up to a second too. Being worked on.
 
 ## 1.0.0
 
