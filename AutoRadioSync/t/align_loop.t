@@ -337,18 +337,37 @@ sub wander {
 	return $real;
 }
 
-subtest 'readings that step by 10 ms for seconds at a time cause no corrections (#38)' => sub {
+# such a player needs a Minimum sync adjustment above its noise, in Lyrion's player settings, as for a sync group (#63)
+subtest 'readings that step by 10 ms for seconds at a time cause no corrections at the player\'s minSyncAdjust (#38)' => sub {
 	my ($ref, $p, undef, $s2) = pair();
+	$FakeLyrion::prefs{ $p->id }{minSyncAdjust} = 20;
 	wander($ref, $p, $s2, 0);
 	is_deeply $p->{calls}, [], 'no pause, no skip';
 };
 
 subtest 'a real 25 ms offset under the same noise is corrected once (#38)' => sub {
 	my ($ref, $p, undef, $s2) = pair();
+	$FakeLyrion::prefs{ $p->id }{minSyncAdjust} = 20;
 	my $real = wander($ref, $p, $s2, 0.025);
 	is scalar @{ $p->{calls} }, 1, 'one correction';
 	is $p->{calls}[0][0], 'pause', 'ahead: pause';
 	cmp_ok abs($real), '<', 0.005, 'and it is in sync after it';
+};
+
+# the threshold is Lyrion's, not the plugin's own (#63)
+subtest 'an offset above the player\'s minSyncAdjust is corrected, one below it is not' => sub {
+	for ([10, 1], [20, 0]) {
+		my ($min, $want) = @$_;
+		my ($ref, $p, undef, $s2) = pair();
+		$FakeLyrion::prefs{ $p->id }{minSyncAdjust} = $min;
+		report($ref, 5.0);
+		for my $off (0.015, 0.014, 0.016, 0.015, 0.015, 0.014, 0.016, 0.015) {    # a steady 15 ms
+			report($p, 5.0 - $s2->{startSec} + $off);
+			Plugins::AutoRadioSync::Plugin::_tick();
+		}
+		is scalar @{ $p->{calls} }, $want, "minSyncAdjust $min ms: " . ($want ? 'corrected' : 'left alone');
+		cmp_ok abs($p->{calls}[0][1] - 0.015), '<', 0.002, 'by 15 ms' if $want;
+	}
 };
 
 subtest 'a real offset under the noise is still found and corrected once' => sub {
