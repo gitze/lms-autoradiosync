@@ -33,7 +33,7 @@ stall() {    # a player stops taking audio for a while
 	ev "$1 stall $2 s"
 	case $1 in
 	spike*) freeze players squeezelite "$1" "$2" ;;
-	air*) freeze players shairport-sync "$1.conf" "$2" ;;
+	air*) freeze "$1" shairport-sync "$1.conf" "$2" ;;    # each in its own container
 	bridge) freeze players squeeze2raop squeeze2raop "$2" ;;
 	esac
 }
