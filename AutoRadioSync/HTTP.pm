@@ -14,6 +14,7 @@ my $prefs = preferences('plugin.autoradiosync');
 use constant ALONE => 'alone on the station';    # played as core plays it: direct or through core's proxy (#50)
 
 my %solo;    # station => { client id => client }: players alone on it, as core plays them
+my %dropped;    # station => { client id => client }: players on the relay when it dropped, until their retry opens (#56)
 
 # players that take strm p/a/u like a Squeezebox; bridges report model squeezelite too, only their model name tells
 my %native = map { $_ => 1 } qw(squeezebox2 squeezebox3 transporter receiver boom baby fab4 squeezelite squeezeplay);
@@ -57,6 +58,7 @@ sub relays {
 	my ($client, $song) = @_;
 	my $why = whyNot($client, $song);
 	my $log = Slim::Utils::Log::logger('plugin.autoradiosync');
+	delete(($dropped{ station($song) } || {})->{ $client->id }) if $client && $song;
 	if    ($client && ($why || '') eq ALONE) { $solo{ station($song) }{ $client->id } = $client }
 	elsif ($client && !$why) { delete(($solo{ station($song) } || {})->{ $client->id }) }    # on the relay now
 	my $what = ($client ? $client->name : '?') . ': ' . ($song ? $song->streamUrl : '?');
@@ -125,21 +127,27 @@ sub listened {
 	my ($song, $client) = @_;
 	my $s = Plugins::AutoRadioSync::Station->find(station($song));
 	return 1 if $s && !$s->{closed} && grep { $_ } values %{ $s->{listeners} };
+	return 1 if _on(\%dropped, station($song), $client);    # the station dropped: the first retry is not alone, the others join it
 	return scalar solos(station($song), $client);
 }
+
+# core retries the players of a station that dropped: they are still on it, though its streams ended
+sub dropped { my $station = shift; $dropped{$station}{ $_->id } = $_ for @_ }
 
 # stations that players play alone, as core does: station => [players]
 sub alone { map { my @c = solos($_); @c ? ($_ => \@c) : () } keys %solo }
 
 # the players other than $client (if any) alone on $station; one that stopped or plays something else is not any more
-sub solos {
-	my ($station, $client) = @_;
-	my $on = $solo{$station} or return;
+sub solos { _on(\%solo, @_) }
+
+sub _on {
+	my ($players, $station, $client) = @_;
+	my $on = $players->{$station} or return;
 	for my $c (values %$on) {
 		my $song = $c->streamingSong;
 		delete $on->{ $c->id } if $c->isStopped || !$song || station($song) ne $station;
 	}
-	delete $solo{$station} unless %$on;
+	delete $players->{$station} unless %$on;
 	return grep { !$client || $_->id ne $client->id } values %$on;
 }
 

@@ -168,6 +168,8 @@ sub notify {
 	}
 }
 
+my @held;    # the streams core holds
+
 # the relay takes a player only where another one plays the station (#50): if none does, one already plays it
 # as core does (and is restarted to join), so the relay takes $client
 sub busy {
@@ -175,7 +177,9 @@ sub busy {
 	return if Plugins::AutoRadioSync::HTTP::listened($song, $client);
 	my $other = FakeLyrion::Client->new('core-' . ++$FakeLyrion::others);
 	$other->{streamingSong} = $song;
-	Plugins::AutoRadioSync::HTTP->canDirectStreamSong($other, $song);
+	return $other if Plugins::AutoRadioSync::HTTP->canDirectStreamSong($other, $song);
+	# relayed: it joins players core retries after a drop-out (#56), and opens the station as Song::open does
+	push @held, Plugins::AutoRadioSync::HTTP->new({ url => $song->currentTrack->url, client => $other, song => $song, transcoder => { command => '-' } });
 	return $other;
 }
 
