@@ -655,6 +655,30 @@ mpg123 decodes a frame whose bit reservoir is missing with what it has and pads 
 
 `codec.sh` (spike1 libmad, spike2 libmad or with `SPIKE2_OPTS="-c mpg"` mpg123; 8 joins each): both libmad, relay: −0.4 … +1.5 ms, once −14.1 ms (the page showed +14, under the 20 ms the loop acts on); sync group: +7.6 / +0.5 / −6.6 ms in turn. With `-c mpg`, Debian's squeezelite had gaps of seconds also outside the relay, so its runs say nothing.
 
+## Blanked join frames and Lyrion's threshold (#62, #63, 2026-12-21)
+
+Plugin at 613850a, Lyrion 9.1.1, ars-spike. "Before" is c18361d (or the #61 runs above).
+
+```sh
+docker run --rm -v "$PWD":/w -v "$PWD/../../AutoRadioSync/..":/ars dec61 python3 -I /w/relay.py /w/srf3.mp3   # in decoders/, as above
+./check.sh 9.1.1
+EXTRA=1 docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --build; ./codec.sh mad62 ars 8
+EXTRA=1 docker compose -f docker-compose.yml -f docker-compose.airplay.yml -f docker-compose.load.yml up -d --build
+P2=<bridge id> ./codec.sh air62srf ars 6; P2=<bridge id> ./codec.sh air62live ars 6 http://radio:8000/live.mp3
+```
+
+| Check | Result |
+|---|---|
+| `decoders/relay.py`: the plugin's `Align::blank` on 20 SRF 3 cuts, madplay and mpg123 | 20/20: all 300 frames out of both, blanked frames silent (≤ 2 LSB), after them libmad's unblanked audio (≤ 6 LSB), the two in step (≤ 4 LSB) |
+| `check.sh 9.1.1` (test station, every frame 460 bytes back: 2 blanked frames per start) | PASS; −0.2 ms after the late join, +0.3 ms after pause/play |
+| SRF 3, two libmad squeezelite, 8 joins, 25 s after each | −1.7 … +0.3 ms (before: −0.4 … +1.5 ms, once −14.1 ms left alone under 20 ms) |
+| SRF 3, the same, 10 min steady (`measure.py 15 40 0`) | +0.2 ms throughout, no correction |
+| SRF 3, AirPlay bridge joins spike1, 6 joins | −5.9 … +2.0 ms; timed start −1 / +3 ms off |
+| Test station, AirPlay bridge, 6 joins | −8.2 … +2.8 ms after the loop's correction |
+
+- Corrections with the threshold at the players' `minSyncAdjust` (10 ms on squeezelite, 30 on the bridge): `extra3` (unrecorded) got a 17 ms pause and two 10 ms skips in 28 min, in the same direction, no back and forth. The spike's play points are clean; TECHO5's (#38) are not, see the README FAQ.
+- On the test station the bridge gets no timed start (no "is ready" in the log), lands 1.1–1.2 s late and is skipped 5 s later. The same on c18361d (4 joins, −1106 … −1194 ms): not from #62/#63; on SRF 3 its timed start works (#64).
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
