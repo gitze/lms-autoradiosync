@@ -1,6 +1,6 @@
 # Group and outside-the-relay cases (#24): spike1, spike2 recorded, EXTRA more squeezelite for sync groups,
-# a UPnP renderer for the UPnPBridge plugin. Lyrion gets the Groups, UPnPBridge and radio plugins from the
-# plugin repository (groups.sh).
+# a UPnP renderer for the UPnPBridge plugin. Install Groups, UPnPBridge, PlanetRadio, SverigesRadio and TimesRadio
+# under Settings > Manage Plugins (by hand, as a user does), restart Lyrion, then create the group player.
 # EXTRA=3 docker compose -f docker-compose.yml -f docker-compose.load.yml -f docker-compose.groups.yml up -d --build
 services:
   upnp:

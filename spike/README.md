@@ -534,6 +534,50 @@ Lyrion with no AutoRadioSync installed at all (`docker compose -f docker-compose
 - **Fix for #47 and two players** (`docs/upstream/fix-remote-playlist.diff`, PR branch `fix-remote-playlist-next-entry` in gitze/slimserver): each Song walks the list of its own scan, and follows a redirect swap of the entry it plays. Patched into the containers: 9.1.2 (#47 part) TuneIn 0 of 40, redirect 0 of 10, plain 0 of 10; 9.2.0 (both) redirect 0 of 10, two players 0.2 s 0 of 10, 0 s / 0.5 s 0 / 0 of 10, TuneIn two players 0 of 10, TuneIn one 0 of 15, plain 0 of 10.
 - **#49** is core's too, and has two outcomes. A track start that arrives while paused sets PLAYING again (`_Playing`). Inside the pause's 0.31 s fade, the fade callback then never sends the pause: the player plays on at volume 0 ("silent"; `core-preroll.py` checks the recorded audio). After the fade the player stays paused at time 0 ("stuck"). Pauses after 4.85 s: 22 of 24 bad.
 
+## Groups and other players beside the relay (#24, 2026-12-21)
+
+`docker-compose.groups.yml` adds extra squeezelite for sync groups and a UPnP renderer (gmediarender, fake sink). Groups, UPnPBridge, PlanetRadio, SverigesRadio and TimesRadio come from Manage Plugins, as a user installs them. Each script ran with the plugin enabled, then disabled with a server restart, as in #10. ars-spike, Lyrion latest, local `main` with #55/#56.
+
+```sh
+export COMPOSE_PROJECT_NAME=spikegrp LMS_PORT=9132 CLI_PORT=9232
+EXTRA=3 docker compose -f docker-compose.yml -f docker-compose.load.yml -f docker-compose.groups.yml up -d --build
+./groups.sh g-on <group player id>    # sync groups, a Groups player
+./outside.sh o-on                     # UPnP bridge, radio plugins, app calls
+```
+
+Sync groups (spike1 + extra3) and a Groups player beside two relay players (spike2, extra4), offset spike1/spike2:
+
+| Case | Plugin on | Plugin off |
+|---|---|---|
+| sync group, then two relay players | +128 ms | −130 ms |
+| spike2 joins the sync group while playing | +0.1 ms; spike1 1.2 s gap | +3.9 ms; same gap |
+| spike2 leaves and plays again | +28 ms | −174 ms |
+| spike2 leaves without a new play | spike2 silent | spike2 silent |
+| group first, then a relay player / the other way round | −71 / +44 ms | −89 / −88 ms |
+| Groups player beside two relay players | +3.3 s, +3.4 s | −0.26 s, −0.23 s |
+
+- Synced players and Groups players stay with core ("player in a sync group", "player not supported (Group)"). Gaps are the same on and off, except the #50 hand-over gap (1.3 s) when a lone relay player gets a second one. The 1.2 s gap on a join is core restarting the group.
+- The Groups player is 3.3 s ahead because the relay was still open from the case before: a newcomer joins at its oldest listener's position.
+- The settings page lists only players the relay can serve; the Groups player and the UPnP bridge are not there.
+
+Other players and plugins, offset spike1/spike2 where two play:
+
+| Case | Plugin on | Plugin off |
+|---|---|---|
+| UPnP bridge | plays, "not supported (UPnPBridge)" | plays |
+| Sveriges Radio P1 live | 403 (geo block), stops | same |
+| Sveriges Radio on demand | plays, 181 s, "not live" | plays, 181 s |
+| Times Radio live | plays, +237 ms, not wrapped (#59) | plays, +62 ms |
+| Planet Radio live MP3 / AAC | plays, −383 / +142 ms, each "alone" (#58) | plays, +176 / −24 ms |
+| Planet Radio podcast | plays, 2682 s | plays, 2682 s |
+| Favourite, preset button (app calls) | relayed, −1.2 / −0.7 ms | +39 / −12 ms |
+| Add to the queue and play it; play next and skip | plays, relayed (+3.4 ms) | plays (+16 ms) |
+| Browse (`radios`, `apps`, `sverigesradio items`, `favorites items`) | 11 / 3 / 3 / 1 | same |
+
+- At startup the plugin wraps `pr://` and `sverigesradio://`, not `times://` (its handler overrides `readMetaData`).
+- Planet Radio builds each stream URL with the current Unix time (`skey`), so every player is alone on its own station (#58).
+- Not covered: Chromecast, a real phone app (the app calls were sent as JSON-RPC), Material's UI (not installed; the track source follows from the handler names, #10).
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).
