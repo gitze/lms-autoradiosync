@@ -5,26 +5,37 @@
 ### New
 
 - **A player alone on a station plays it as without the plugin:** directly where it can, without the extra 3.5 s delay and without load on the server. The settings page shows it as *direct stream*. When a second player tunes in to the same station, the plugin takes over: the first one goes quiet once for 1 to 1.5 seconds and then plays in step with it. When it is left alone again, it goes back to playing directly the same way.
-- **Players start in step.** A player that tunes in to a station others already play, or plays again after a pause, starts at the moment the others reach the same spot, as in a Lyrion sync group. AirPlay speakers start in step right away; other players start close enough that the correction a few seconds later is small or not needed. Sound starts about a quarter of a second later than before.
+- **Players start in step.** A player that tunes in to a station others already play, or plays again after a pause, starts at the moment the others reach the same spot, as in a Lyrion sync group. AirPlay speakers start in step right away; other players start close enough that the correction a few seconds later is small or not needed.
 - **Planet Radio stations** (for example Absolute Radio) now play in sync. Before, each player got its own stream.
 - **Beta versions:** testers can get new versions before everyone else (see *Try a beta* in the README).
+- **Settings page:** it shows a paused or switched-off player as such, and names the station of a player that plays alone.
 - At startup, the server log names the plugin stations that play without sync, such as Times Radio (log level Info).
+
+### Improved
+
+- **Closer sync:** differences from 10 ms on are corrected, as in a Lyrion sync group, instead of only from 20 ms. In tests, players stay within a few milliseconds of each other.
+- **Faster in step:** a player that tunes in, or plays again after a pause, is in step after about 3 seconds instead of about 9.
+- **Faster back in step:** a player that falls more than a second behind (a short network or CPU hiccup) is back after about 5 seconds instead of about 15.
+- **Short stalls:** when the player the others follow stalls for under a second, the others no longer go quiet with it, as long as three or more players share the station: it catches up with them instead.
+
+### Changed
+
+- **Lyrion 9 only.** The plugin is offered for Lyrion 9. A future Lyrion 10 will not install it until it has been tested there.
+- **Sound starts about a quarter of a second later** than before after pressing play, so that the player starts in step.
+- **The correction threshold comes from Lyrion:** the plugin uses each player's *Minimum sync adjustment* (Player settings → Synchronization), 10 ms by default. If the settings page shows a player's offset wandering by a few milliseconds and it is corrected back and forth, raise that value on it, for example to 20 ms.
+- **No more *Player Audio Delay* for Echo devices:** if you set it to about 70 ms on Echo devices with the squeezelite add-on, as the README suggested, set it back to 0.
 
 ### Fixed
 
-- A player that tunes in, or plays again after a pause, is in step after about 3 seconds instead of about 9.
-- A player that falls more than a second behind (a short network or CPU hiccup) is back in step after about 5 seconds instead of about 15.
+- Echo devices with the squeezelite add-on, and other players that decode MP3 the same way, no longer play a few hundredths of a second late after tuning in.
 - When the player the others follow stalls for a few seconds, an AirPlay speaker no longer pauses along with it and then jumps back.
-- When the player the others follow stalls for under a second, the others no longer go quiet with it, as long as three or more players share the station: it catches up with them instead.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
-- Echo devices with the squeezelite add-on, and other players that decode MP3 the same way, no longer play a few hundredths of a second late after tuning in. If you set *Player Audio Delay* to about 70 ms on them, as the README suggested, set it back to 0.
-- Differences from 10 ms on are now corrected, as in a Lyrion sync group, instead of only from 20 ms. The plugin uses each player's *Minimum sync adjustment* (Player settings → Synchronization). If the settings page shows a player's offset wandering by a few milliseconds and it is corrected back and forth, raise that value on it, for example to 20 ms.
+- AAC stations are passed on to the players as AAC, no longer labelled as MP3.
 
-### Decisions
+### Not synced, on purpose
 
-- **Lyrion 9 only.** The plugin is offered for Lyrion 9. A future Lyrion 10 will not install it until it has been tested there.
-- **Times Radio stays unsynced.** Its plugin reads the stream itself for show titles and artwork, which would be lost behind the plugin. It plays as without AutoRadioSync.
-- **Don't mix with Lyrion groups for one station.** Players you grouped in Lyrion, and group players of the Groups plugin, are left to Lyrion. A group player plays about 3 s apart from players this plugin syncs, so in rooms within earshot use either the plugin or one Lyrion group for a station.
+- **Times Radio** plays as without AutoRadioSync. Its plugin reads the stream itself for show titles and artwork, which would be lost behind the plugin.
+- **Lyrion groups:** players you grouped in Lyrion, and group players of the Groups plugin, are left to Lyrion. A group player plays about 3 s apart from players this plugin syncs, so in rooms within earshot use either the plugin or one Lyrion group for a station.
 
 ### Known issues
 
