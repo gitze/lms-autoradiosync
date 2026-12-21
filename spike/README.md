@@ -534,6 +534,51 @@ Lyrion with no AutoRadioSync installed at all (`docker compose -f docker-compose
 - **Fix for #47 and two players** (`docs/upstream/fix-remote-playlist.diff`, PR branch `fix-remote-playlist-next-entry` in gitze/slimserver): each Song walks the list of its own scan, and follows a redirect swap of the entry it plays. Patched into the containers: 9.1.2 (#47 part) TuneIn 0 of 40, redirect 0 of 10, plain 0 of 10; 9.2.0 (both) redirect 0 of 10, two players 0.2 s 0 of 10, 0 s / 0.5 s 0 / 0 of 10, TuneIn two players 0 of 10, TuneIn one 0 of 15, plain 0 of 10.
 - **#49** is core's too, and has two outcomes. A track start that arrives while paused sets PLAYING again (`_Playing`). Inside the pause's 0.31 s fade, the fade callback then never sends the pause: the player plays on at volume 0 ("silent"; `core-preroll.py` checks the recorded audio). After the fade the player stays paused at time 0 ("stuck"). Pauses after 4.85 s: 22 of 24 bad.
 
+## Mixed setup: squeezelite and AirPlay bridges together (1.1, 2026-12-21)
+
+`docker-compose.mix.yml` records four players on one 4-channel sound card: `spike1`, `spike2` (squeezelite) and `air1`, `air2` (squeeze2raop bridges, each to its own shairport-sync). `extra3`, `extra4` play unrecorded. Station A is `http://radio:8000/live.mp3`, station B `http://radio:8000/two.mp3`.
+
+```sh
+export COMPOSE_PROJECT_NAME=spikemix LMS_PORT=9130 CLI_PORT=9230
+EXTRA=2 BURST=10 docker compose -f docker-compose.yml -f docker-compose.load.yml -f docker-compose.mix.yml up -d --build
+./mixed.sh run6 2 150 6              # 2 scripted rounds (~24 min each), then 150 min of random events, seed 6
+python3 mixreport.py out run6 .lms-config/logs/server.log --sum   # one line per step over all rounds
+python3 mixreport.py out run6 .lms-config/logs/server.log         # one line per event, chaos part included
+```
+
+`dropout.sh` repeats only the station drop-out with six players (#56).
+
+Scripted rounds on ars-spike with local `main` and the fixes for #55 and #56: run6 has 2 rounds; run5 had 4 rounds with an earlier #56 fix and gave the same numbers. The offset is the settled offset against the reference. "In sync" means every playing player is within 20 ms and stays there.
+
+| Step | Offset | In sync after | Gaps on players already playing |
+|---|---|---|---|
+| spike1 alone, then spike2 (#50) | 0–1 ms | 16 s | spike1 0.14 s (hand-over) |
+| air1 joins, then air2 (#51) | 0–7 ms | 1–2 s | none |
+| air1 stop 6 s, play again | 0–6 ms | 1 s | none |
+| air2 pause 20 s, resume | 0–6 ms | 5–7 s | none |
+| spike2 pause 20 s, resume | 0–4 ms | 4 s | none |
+| spike1 (the reference) stop 10 s, play again | 0–3 ms | 3–5 s | none |
+| spike2 stalls 1.2 s | 0–6 ms | 10 s | spike1 0.8–1.0 s (#57) |
+| spike2 stalls 2.5 s / 12 s (#53) | 0–8 ms | 8–10 / 18–22 s | none |
+| spike1 (the reference) stalls 2.5 s | 0–10 ms | 8 s | none |
+| air1 stalls 2 s | 0–12 ms | 0–1 s | none |
+| both bridges stall 3 s | 0–9 ms | 1 s | none (the bridges' own gap: 1.8–1.9 s) |
+| station stalls 4 s | 0–11 ms | 1 s | none |
+| one by one to station B | 1–12 ms | 1–5 s | 0.14 s on the player that was alone on B (hand-over) |
+| extra3, extra4 join B | 0–2 ms | 2 s | none |
+| station B down 8 s, back (#56) | 0–5 ms | 24 s | all four 5.1–5.4 s after it is back; all come back |
+| air2 to A and back to B | 0–6 ms | 0–1 s | none |
+| air1 power off 10 s, on | 1–5 ms | 1 s | none |
+| all stop one by one | 1–6 ms | 0–2 s | 0.14 s on the last one when it is alone again |
+| all four start at once | 0–4 ms | 16 s | 0.1 s once |
+
+- Lyrion's view (mode, title) matched the audio after every step. server.log has no warning or error.
+- On `main` before the #56 fix, players stayed stopped after the drop-out.
+- The chaos part of run6: 150 min, 250 random events. They include pause, stop, power, stalls of a player, a bridge or the station, the station down for 11–22 s, all four restarting at once, and station changes.
+  - No playing player was more than 20 ms off for 30 s or longer. The same holds for run5.
+  - A station stall of 11 s gave 1.5–2.3 s gaps, and the players took 28 s to get back in sync.
+  - A 0.8 s stall of spike2 also gave spike1 a 0.5 s gap (#57).
+
 ## Groups and other players beside the relay (#24, 2026-12-21)
 
 `docker-compose.groups.yml` adds extra squeezelite for sync groups and a UPnP renderer (gmediarender, fake sink). Groups, UPnPBridge, PlanetRadio, SverigesRadio and TimesRadio come from Manage Plugins, as a user installs them. Each script ran with the plugin enabled, then disabled with a server restart, as in #10. ars-spike, Lyrion latest, local `main` with #55/#56.

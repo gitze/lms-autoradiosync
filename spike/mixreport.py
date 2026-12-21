@@ -94,7 +94,8 @@ def report(evs, offs, gaps, status, plug):
             if all(all(abs(v[0]) < SYNC_MS for v in o[2].values() if isinstance(v, tuple)) for o in win[j:]):
                 sync = (win[j][0] - te).total_seconds()
                 break
-        g = [f"{n}:{s:.2f}" for tg, n, s in gaps if te <= tg < tn]
+        sl = timedelta(seconds=1)    # a gap is stamped up to a block (~0.5 s) before the command that caused it
+        g = [f"{n}:{s:.2f}" for tg, n, s in gaps if te - sl <= tg < tn - sl]
         st, raw = {}, {}
         for ts, n, r in status:
             if te <= ts <= tn + timedelta(seconds=1):
