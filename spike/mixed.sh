@@ -51,12 +51,16 @@ $C up -d --build; $C restart lms; sleep 60    # Lyrion loads the plugin as it is
 lms "" debug plugin.autoradiosync INFO
 stopall; sleep 3
 
-# which bridge plays on which recorded channel: name them air1 (channel 3) and air2 (channel 4)
+# which bridge plays on which recorded channel: name them air1 (channel 3) and air2 (channel 4).
+# Right after Lyrion's restart a bridge may not play yet (cold AirPlay session): up to 3 tries
+for try in 1 2 3; do
+[ -n "${ID[air1]:-}" ] && [ -n "${ID[air2]:-}" ] && break
 for id in $(./lms.sh "" players 0 50 | python3 -c 'import json,sys; [print(p["playerid"]) for p in json.load(sys.stdin)["result"]["players_loop"] if p["playerid"].startswith("aa:aa") and p["connected"]]'); do
 	lms $id playlist play $A; sleep 12
 	ch=$($C exec -T -u player players sh -c 'timeout 3 parec -d rec.monitor --format=s16le --rate=44100 --channels=4 --no-remix --channel-map=front-left,front-right,rear-left,rear-right --raw | python3 -c "import numpy as n,sys; print(int(n.argmax(n.frombuffer(sys.stdin.buffer.read(),\"<i2\").reshape(-1,4).astype(float).std(0))))"')
 	lms $id stop; sleep 2
 	case $ch in 2) ID[air1]=$id; lms $id name air1 ;; 3) ID[air2]=$id; lms $id name air2 ;; esac
+done
 done
 [ -n "${ID[air1]:-}" ] && [ -n "${ID[air2]:-}" ] || { ev "bridges not found"; exit 1; }
 ev "start: air1=${ID[air1]} air2=${ID[air2]} rounds=$rounds chaos=$chaos seed=$seed"
