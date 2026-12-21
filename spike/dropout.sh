@@ -10,7 +10,7 @@ ev() { echo "$(date -u +%H:%M:%S.%N | cut -c1-12) $*" | tee -a out/$tag.events; 
 lms() { ./lms.sh "$@" > /dev/null; }
 ids() { ./lms.sh "" players 0 50 | python3 -c 'import json,sys; [print(p["playerid"]) for p in json.load(sys.stdin)["result"]["players_loop"] if p["connected"]]'; }
 : > out/$tag.events; : > out/$tag.status
-$C up -d; sleep 30
+$C up -d --build; $C restart lms; sleep 60    # Lyrion loads the plugin as it is now
 lms "" debug plugin.autoradiosync INFO
 $C exec -T -u player players track.py $((rounds * 120 + 60)) 0.05 > out/$tag.track 2>&1 &
 track=$!

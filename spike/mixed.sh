@@ -47,7 +47,7 @@ at_once() {    # at_once <station> <player>...: all start at the same moment (a 
 stopall() { for n in "${!ID[@]}"; do lms ${ID[$n]} stop; done; }
 
 : > out/$tag.events; : > out/$tag.status
-$C up -d; sleep 30    # the players announce themselves
+$C up -d --build; $C restart lms; sleep 60    # Lyrion loads the plugin as it is now; the players announce themselves
 lms "" debug plugin.autoradiosync INFO
 stopall; sleep 3
 
