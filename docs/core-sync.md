@@ -158,7 +158,19 @@ All devices TECHO5 supports (README and `echod/internal/hardware/speaker/paths_*
 | Echo Show 5 1st and 2nd gen, Echo Show 8 1st and 2nd gen, Echo Spot 1st gen, Echo Dot 5th gen | 768 | three levels, 10.7 ms |
 | Echo Dot 2nd, 3rd, 4th gen, 4th gen with clock, Echo 2nd and 4th gen, Echo Input, Echo Pop | 1024 | none |
 
-Not checked: which device type and TECHO5 version each Echo at home is (no SSH access); the fill level itself was not read, only inferred from the positions. A likely fix in the add-on, not tried: blocks of 3072 frames, a multiple of both periods.
+**Fix, tried at home (2026-12-22):** the squeezelite add-on writes whole blocks of 3072 frames, a multiple of both periods (branch `block-3072`, d6cfc9d, not released). 2-KücheEcho and Echo dot5b (both Dot 5th gen, TECHO5 v1.0.112, card period 1536 at 96 kHz = 768 at 48 kHz), 10 min on a station of near silence, each player against the clock:
+
+| Echo | Add-on | Readings within ±1 ms |
+|---|---|---|
+| 2-KücheEcho, Echo dot5b | 0.6.1, 5 min before | three levels (−5, 0, +6 ms) |
+| 2-KücheEcho, Echo dot5b | 3072 | 95 % each, one level |
+| Echo show5a (period 768), at the same time | 0.6.1 | 26 %, still three levels |
+
+- The readings of the two, against 3-XanderEcho, replayed at 10 ms: core 57 corrections in 5 min before, 12 in 10 min after (single readings far off); ARS none in either.
+- Simulated card, real ARM build: before, a sync pause of 5 or 7 ms moved the reported position by 0 or 21 ms on a 1024 card too; now by 5 and 7 ms.
+- Downside: a start at a set time is heard 36 ms later on average (simulated card), 22 ms more audio wait in the socket (421 instead of 399 ms output delay, read on both Echos).
+
+Not checked: a 1024 Echo with the fix, a sync group with it, the add-on's fix over a night.
 
 ## 6. What ARS could adopt
 
