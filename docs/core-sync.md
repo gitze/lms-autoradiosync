@@ -182,7 +182,10 @@ All devices TECHO5 supports (README and `echod/internal/hardware/speaker/paths_*
 
 - Known pauses of 29-46 ms on a 1024 Echo (ARS, playDelay changed): off by 8.3 ms with 0.6.1, 0.6 ms with 3072; skips 1.0 and 1.3 ms.
 - Mixed versions in one group start further apart; core corrects it in 2-4 s.
-- **Still open, in both versions:** now and then one reading is wrong by 128 ms (0.6.1 also 47 and 85-92 ms). Core lets that player skip and then all others follow. Likely cause (from the code, not proven): the player fills several blocks in a row, and a status sent between them lacks the blocks still to come. ARS did not react to them.
+- **Single wrong readings, in both versions:** now and then one reading is wrong by 128 ms (0.6.1 also 47 and 85-92 ms). Core lets that player skip and then all others follow. ARS did not react to them.
+  - Cause (shown with the unchanged player, slowed by 10 ms after each write): the player fills several blocks in a row and gave out its position at each one; in between it is up to 128 ms behind.
+  - Fix in the add-on (8f25e06 on `block-3072`, not released): the position counts once all blocks are written. Same group, 20 min at 20 ms: **0 corrections in 1135 readings**, sd 1.2-1.9 ms.
+- Still open: at 2 of 14 starts with 3072 (0 of 12 with 0.6.1) the first reading of Echo dot5b was 293-296 ms off, put right after 4 s. Likely squeezelite itself: until more has been played than its delay (421 ms) it tells the time since the stream began instead.
 
 Not checked: the add-on's fix over a night, music by ear.
 
