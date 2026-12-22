@@ -140,6 +140,26 @@ And on the home players (2026-12-22, ARS 1.1.0b2, no recording, offsets from the
 
 So the plugin's loop behaves as core's here, in number and in size; only the direction differs. Nothing in it was changed.
 
+#### Why some Echos step
+
+Not random: block sizes that do not divide. On the Echos squeezelite does not see the sound card; the add-on tells it one fixed delay, worked out for full buffers (`delay.go` in the squeezelite add-on, `AudioDelay` in TECHO5's `addonhost/host.go`). squeezelite writes blocks of 2048 frames, the card takes periods of 768 or 1024. 2048 is a multiple of 1024 but not of 768, so on a 768 card the buffers are filled to one of three levels when squeezelite notes its position, 256 frames (5.33 ms) apart, 10.7 ms from lowest to highest. The position steps, the audio does not. On the piCorePlayer squeezelite asks ALSA for the delay each time (stdev 0.3 ms at home).
+
+Measured from the plugin's DEBUG log at home, volume 0 (2026-12-22):
+
+- 2-KücheEcho, 40 min: three levels (−5, 0, +6 ms), each a third of a cycle of 512.0 ms = 24576 frames, which explains 81 % of the variance (chance: 1 %). 24576 is the least common multiple of 768 and 8192, so squeezelite seems to get its blocks off four at a time.
+- Echo show5a, predicted from the code before the run, 2.5 min: the same three levels (−5, 0, +6 ms), the cycle explains 44 % (chance: 10 %), plus some readings 9-20 ms low, not explained.
+- 3-XanderEcho, 1-WohnzimmerEcho, 5-SchlafzimmerEcho: one level, stdev 1.2-2.2 ms, no such cycle.
+- With a reading about every second a level can last: 1 s is not quite two cycles, so at an even 1.000 s the level changes only about every 7 s. That fits the levels held for 10 s in #38.
+
+All devices TECHO5 supports (README and `echod/internal/hardware/speaker/paths_*.go` at 595907f, read, not run, except as above):
+
+| Device | Period | Steps |
+|---|---|---|
+| Echo Show 5 1st and 2nd gen, Echo Show 8 1st and 2nd gen, Echo Spot 1st gen, Echo Dot 5th gen | 768 | three levels, 10.7 ms |
+| Echo Dot 2nd, 3rd, 4th gen, 4th gen with clock, Echo 2nd and 4th gen, Echo Input, Echo Pop | 1024 | none |
+
+Not checked: which device type and TECHO5 version each Echo at home is (no SSH access); the fill level itself was not read, only inferred from the positions. A likely fix in the add-on, not tried: blocks of 3072 frames, a multiple of both periods.
+
 ## 6. What ARS could adopt
 
 1. **A timed start for joiners (`strm u` with a time) instead of guessing the start-up time** (#51). Give the joiner the stream with autostart off, wait for its `STMl`, then send `startAt` for the moment the reference will play the joiner's first byte (the station position it starts at, minus the reference's position, plus now), minus its `playDelay`/`startDelay`. That is exactly core's `_syncStart` for one player.
