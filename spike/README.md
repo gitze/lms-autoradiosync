@@ -680,6 +680,16 @@ P2=<bridge id> ./codec.sh air62srf ars 6; P2=<bridge id> ./codec.sh air62live ar
 - Corrections with the threshold at the players' `minSyncAdjust` (10 ms on squeezelite, 30 on the bridge): `extra3` (unrecorded) got a 17 ms pause and two 10 ms skips in 28 min, in the same direction, no back and forth. The spike's play points are clean; TECHO5's (#38) are not, see the README FAQ.
 - On the test station the bridge gets no timed start (no "is ready" in the log), lands 1.1–1.2 s late and is skipped 5 s later. The same on c18361d (4 joins, −1106 … −1194 ms): not from #62/#63; on SRF 3 its timed start works (#64). Cause: the test radio's 2 s connect burst leaves the first listeners on a fresh relay about 5 s behind live, less than the bridge's 5.8 s; with `BURST=6` 4 of 4 bridge joins got their timed start (−3.5 … +0.7 ms, no skip). Documented, not changed.
 
+## Back and forth at 10 ms, ARS against a sync group (2026-12-22)
+
+`./pingpong.sh ars` and `./pingpong.sh group` (each its own project and ports, both at once on ars-spike), 3 × 32 min; `replay/replay.pl` plays the reading errors of the home Echos through core's `_CheckSync` and `_tick`:
+
+```sh
+cd replay && perl replay.pl <Lyrion's Slim/Player/StreamingController.pm> raw.txt 10    # trace, minSyncAdjust in ms
+```
+
+With TECHO5's error (#38) emulated, both correct every ~12 s at `minSyncAdjust` 10 ms (161 and 160 corrections in 32 min) and never at 20 ms (stopped after 12 min); without the error neither corrects at all. Numbers and what they mean: `docs/core-sync.md`, "Noisy play points".
+
 ## Next
 
 Listening test on real players (own clocks, so drift is included).

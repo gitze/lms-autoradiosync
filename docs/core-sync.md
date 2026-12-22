@@ -125,6 +125,16 @@ What the home TECHO5 Echos report (#38), played through core's own `_CheckSync` 
 
 The second trace is too quiet, as steps under 10 ms were never logged: at home ARS with a 10 ms threshold made 497 corrections between 19 Dec 23:46 and 20 Dec 11:28, 287 of them back and forth. So ARS does go back and forth at 10 ms on such players, and core corrects even more on the same readings, only always forward. No averaging helps against an error that holds its level for longer than the average. The remedy is the same in both: raise that player's `minSyncAdjust`.
 
+The same on real players: `spike/pingpong.sh`, two squeezelite players on the spike's test station, ARS and a sync group of a Lyrion without the plugin side by side (2026-12-22). The error is emulated on one player: `playDelay` toggles 0/12 ms every 12 s, which moves its play point but not its audio.
+
+| | ARS | Lyrion sync group |
+|---|---|---|
+| No error, 32 min | 0 corrections, −1.2 ms in all 95 readings | 0 corrections, +0.6 ms in all 95 |
+| Error of 12 ms, `minSyncAdjust` 10 ms, 32 min | **161** (80 skips, 81 pauses), audio jumps between −0.2 and −12.2 ms | **160** (160 skips), audio jumps between +0.6 and −12.4 ms, the group moves about 1.8 s forward |
+| The same, `minSyncAdjust` 20 ms, 12 min | 0, −1.2 ms in all 37 | 0, +0.6 ms in all 35 |
+
+So the plugin's loop behaves as core's here, in number and in size; only the direction differs. Nothing in it was changed.
+
 ## 6. What ARS could adopt
 
 1. **A timed start for joiners (`strm u` with a time) instead of guessing the start-up time** (#51). Give the joiner the stream with autostart off, wait for its `STMl`, then send `startAt` for the moment the reference will play the joiner's first byte (the station position it starts at, minus the reference's position, plus now), minus its `playDelay`/`startDelay`. That is exactly core's `_syncStart` for one player.
