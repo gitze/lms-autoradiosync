@@ -685,7 +685,7 @@ P2=<bridge id> ./codec.sh air62srf ars 6; P2=<bridge id> ./codec.sh air62live ar
 `./pingpong.sh ars` and `./pingpong.sh group` (each its own project and ports, both at once on ars-spike), 3 × 32 min; `replay/replay.pl` plays the reading errors of the home Echos through core's `_CheckSync` and `_tick`:
 
 ```sh
-cd replay && perl replay.pl <Lyrion's Slim/Player/StreamingController.pm> raw.txt 10    # trace, minSyncAdjust in ms
+cd replay && perl replay.pl <Lyrion's Slim/Player/StreamingController.pm> raw.txt 10    # trace (raw, night, home), minSyncAdjust in ms
 ```
 
 With TECHO5's error (#38) emulated, both correct every ~12 s at `minSyncAdjust` 10 ms (161 and 160 corrections in 32 min) and never at 20 ms (stopped after 12 min); without the error neither corrects at all. Numbers and what they mean: `docs/core-sync.md`, "Noisy play points".

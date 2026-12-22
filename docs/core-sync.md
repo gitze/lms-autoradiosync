@@ -122,6 +122,9 @@ What the home TECHO5 Echos report (#38), played through core's own `_CheckSync` 
 | Levels that step by ~10 ms: 8 h, 3 players, rebuilt from the logged corrections | 10 ms | 428 skips, the group moves 1.8 s forward | 100, 48 of them undo the one before |
 | | 15 ms | 317 skips | 11 |
 | | 20 ms | 55 skips | 4 |
+| 40 min at home (2026-12-22): three Echos and an AirPlay bridge against a fourth Echo | 10 ms | 995 skips, the group moves 3.2 s forward | 6, 2 of them undo the one before |
+| | 15 ms | 489 skips | 1 |
+| | 20 ms | 232 skips | 0 |
 
 The second trace is too quiet, as steps under 10 ms were never logged: at home ARS with a 10 ms threshold made 497 corrections between 19 Dec 23:46 and 20 Dec 11:28, 287 of them back and forth. So ARS does go back and forth at 10 ms on such players, and core corrects even more on the same readings, only always forward. No averaging helps against an error that holds its level for longer than the average. The remedy is the same in both: raise that player's `minSyncAdjust`.
 
@@ -132,6 +135,8 @@ The same on real players: `spike/pingpong.sh`, two squeezelite players on the sp
 | No error, 32 min | 0 corrections, −1.2 ms in all 95 readings | 0 corrections, +0.6 ms in all 95 |
 | Error of 12 ms, `minSyncAdjust` 10 ms, 32 min | **161** (80 skips, 81 pauses), audio jumps between −0.2 and −12.2 ms | **160** (160 skips), audio jumps between +0.6 and −12.4 ms, the group moves about 1.8 s forward |
 | The same, `minSyncAdjust` 20 ms, 12 min | 0, −1.2 ms in all 37 | 0, +0.6 ms in all 35 |
+
+And on the home players (2026-12-22, ARS 1.1.0b2, no recording, offsets from the play points): four Echos (`minSyncAdjust` 20 ms) and an AirPlay bridge (10 ms) on one station for 40 min, an Echo as the reference. Three corrections right after the joins, then none. The single readings reach 10 ms and more off their middle in about 1 % of the seconds (28 of 2368 over 20 ms, up to 137 ms); the median of 8 stays within 9 ms. So a noisy Echo as the reference did not make the bridge correct at 10 ms. The Echos were calmer than in the night of 19 Dec, and the noisy Echo dot was not in the test. At the same time an AirPlay bridge followed a piCorePlayer on another station, both at 10 ms: one 10 ms skip in 40 min, no reading further than 7 ms from the middle.
 
 So the plugin's loop behaves as core's here, in number and in size; only the direction differs. Nothing in it was changed.
 
