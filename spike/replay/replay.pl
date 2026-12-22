@@ -7,9 +7,9 @@ use warnings;
 use FindBin;
 use lib "$FindBin::Bin/../../AutoRadioSync/t/lib";
 use Time::HiRes;
-my $clock = 1e9;
-BEGIN { no warnings 'redefine'; *Time::HiRes::time = sub () { $clock } }
 use FakeLyrion;
+my $clock = 1e9;
+{ no warnings 'redefine'; *Time::HiRes::time = sub () { $clock } }    # instead of FakeLyrion's
 my $root = "$FindBin::Bin/../../AutoRadioSync";
 unshift @INC, sub { my $f = $_[1]; return unless $f =~ m{^Plugins/AutoRadioSync/(.+)}; open my $fh, '<', "$root/$1" or return; $fh };
 require Plugins::AutoRadioSync::Plugin;

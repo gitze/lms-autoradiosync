@@ -5,11 +5,6 @@ use warnings;
 use Test::More;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use Time::HiRes;
-# the test's own clock: on a busy machine the run time between two reports would count as offset. It moves 1 us a call,
-# so that of two listeners one is the older
-my $clock;
-BEGIN { $clock = Time::HiRes::time(); no warnings 'redefine'; *Time::HiRes::time = sub () { $clock += 1e-6 } }
 use FakeLyrion;
 
 my $root = "$FindBin::Bin/..";
