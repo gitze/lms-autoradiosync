@@ -170,7 +170,21 @@ All devices TECHO5 supports (README and `echod/internal/hardware/speaker/paths_*
 - Simulated card, real ARM build: before, a sync pause of 5 or 7 ms moved the reported position by 0 or 21 ms on a 1024 card too; now by 5 and 7 ms.
 - Downside: a start at a set time is heard 36 ms later on average (simulated card), 22 ms more audio wait in the socket (421 instead of 399 ms output delay, read on both Echos).
 
-Not checked: a 1024 Echo with the fix, a sync group with it, the add-on's fix over a night.
+**Sync group of four Echos (2026-12-22, silent station):** 2-KücheEcho, Echo dot5b and 3-XanderEcho (period 1024) with 3072 or all with 0.6.1; 1-WohnzimmerEcho (1024) always with 0.6.1.
+
+| | 0.6.1 | 3072 |
+|---|---|---|
+| Echo dot5b 10 ms or more from 2-KücheEcho, at 20 ms | 141 of 262 readings | 2 of 148 |
+| Corrections at 20 ms | 19 in 5 min | 8 in 3 min, all after two wrong readings |
+| Corrections at 10 ms | not measured | 0 in 3 min |
+| First reading after a start, the three against each other | 15-128 ms (12 starts) | 27-35 ms (6 of 7 starts), once 296 ms |
+| 1-WohnzimmerEcho starts before 2-KücheEcho by (mean) | 24 ms | 88 ms |
+
+- Known pauses of 29-46 ms on a 1024 Echo (ARS, playDelay changed): off by 8.3 ms with 0.6.1, 0.6 ms with 3072; skips 1.0 and 1.3 ms.
+- Mixed versions in one group start further apart; core corrects it in 2-4 s.
+- **Still open, in both versions:** now and then one reading is wrong by 128 ms (0.6.1 also 47 and 85-92 ms). Core lets that player skip and then all others follow. Likely cause (from the code, not proven): the player fills several blocks in a row, and a status sent between them lacks the blocks still to come. ARS did not react to them.
+
+Not checked: the add-on's fix over a night, music by ear.
 
 ## 6. What ARS could adopt
 
