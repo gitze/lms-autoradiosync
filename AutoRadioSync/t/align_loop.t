@@ -327,7 +327,7 @@ sub wander {
 	for my $level (0, 0.012, 0, 0.012, 0.002, 0.012, 0, 0.010) {
 		for (1 .. 12) {
 			$s2->{settle} = 0;    # time passes
-			report($ref, 5.0);    # both report together: a reference reported once moves on with the wall clock, the test's run time
+			report($ref, 5.0);    # both report together, as of now
 			report($p, 5.0 - $s2->{startSec} + $real + $level + $jitter[ $i++ % @jitter ]);
 			Plugins::AutoRadioSync::Plugin::_tick();
 			$real += $_->[0] eq 'pause' ? -$_->[1] : $_->[1] for @{ $p->{calls} }[ $seen .. $#{ $p->{calls} } ];
@@ -506,11 +506,11 @@ subtest 'later joins move the learnt start-up halfway: one slow start does not s
 subtest 'only the first reading after a join is learnt, and never one of seconds (#41)' => sub {
 	my $p = FakeLyrion::Client->new('learn4');
 	my ($ref, $s1, $s2) = joined($p);
-	lands($ref, $p, $s1, $s2, -0.010);    # landed fine: nothing to correct, still learnt
+	lands($ref, $p, $s1, $s2, -0.008);    # landed fine: nothing to correct, still learnt
 	is_deeply $p->{calls}, [], 'no correction';
 	lands($ref, $p, $s1, $s2, -0.300);    # a stall later on is no start-up
 	(undef, $s1, $s2) = joined($p);
-	cmp_ok abs(lead($s1, $s2) - 0.31), '<', 0.005, 'learnt from the first reading only: 0.31 s';
+	cmp_ok abs(lead($s1, $s2) - 0.308), '<', 0.005, 'learnt from the first reading only: 0.308 s';
 
 	my $q = FakeLyrion::Client->new('learn5');
 	($ref, $s1, $s2) = joined($q);

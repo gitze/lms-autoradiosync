@@ -1,4 +1,4 @@
-.lms-config/
+.lms-config*
 out/
 check-out/
 remote.log

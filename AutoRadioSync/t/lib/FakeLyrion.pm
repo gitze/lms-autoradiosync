@@ -9,6 +9,11 @@ use warnings;
 use Time::HiRes;
 use HTTP::Headers;
 
+# the tests' own clock: on a busy machine the run time between two reports would count as offset. It moves 1 us a call,
+# so that of two listeners one is the older
+my $clock;
+BEGIN { $clock = Time::HiRes::time(); no warnings 'redefine'; *Time::HiRes::time = sub () { $clock += 1e-6 } }
+
 BEGIN {
 	$INC{$_} = 1 for qw(
 		Slim/Plugin/Base.pm Slim/Player/ProtocolHandlers.pm Slim/Player/Source.pm Slim/Player/Squeezebox2.pm
