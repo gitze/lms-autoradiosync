@@ -8,7 +8,8 @@ use strict;
 
 sub new {
 	my ($class, $metaint) = @_;
-	return bless { metaint => $metaint, left => $metaint, meta => undef, need => 0 }, $class;
+	# ad: an ad of the station's ad server is playing (AdsWizz marks it); undef until the first block tells
+	return bless { metaint => $metaint, left => $metaint, meta => undef, need => 0, ad => $metaint ? undef : 0 }, $class;
 }
 
 # returns (audio bytes, list of StreamTitle values seen in this chunk)
@@ -35,6 +36,8 @@ sub strip {
 
 		if (defined $self->{meta} && !$self->{need}) {
 			push @titles, $1 if $self->{meta} =~ /StreamTitle='(.*?)';/;
+			# an empty block: nothing changed
+			$self->{ad} = $self->{meta} =~ /adw_ad='true'/ ? 1 : 0 if length $self->{meta} || !defined $self->{ad};
 			$self->{meta} = undef;
 			$self->{left} = $self->{metaint};
 		}

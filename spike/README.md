@@ -427,6 +427,18 @@ squeezelite, 5 rounds (`handover.sh squeezelite 5`, Lyrion 9.1.1, plugin at 7178
 - Real players (LXC 108, SRF 3 MP3, piCorePlayer `5-Schlafzimmer` restarted, TECHO5 `4-LineEcho` the newcomer): 1.5 s silent each way (from its play time sampled every 0.1 s; no audio capture there, so no skip figure), −13 ms after the hand-over. After a server restart the 9 house players came back on Swiss Classic: the first played alone, the second took it over to the relay.
 - Option B of #50 (fetch the station while a player is alone, so the hand-over can place it near the bytes it was playing) would only shrink the skip. The gap is the restart itself, so B does not look needed.
 
+
+### Stations that start every connection with an ad
+
+`preroll.sh <tag>` plays `http://radio:8000/live-ad.mp3` (each connection hears a 15 s tone first, marked in the ICY metadata as AdsWizz does it), lets spike2 come and go, and prints what each player is heard playing (`heard.py`). `SYNC=1`: spike2 joins a Lyrion sync group instead. Lyrion 9.1.1:
+
+| | spike1 hears the ad |
+|---|---|
+| no plugin, spike2 plays the station by itself | at its start only |
+| no plugin, spike2 joins spike1's sync group | again when spike2 joins: Lyrion reopens the stream for the group |
+| plugin 1.1.0 | again when spike2 comes, and again when it leaves |
+| plugin, first player joins after the ad and stays on the relay | at its start only |
+
 ## Drift and re-sync (2026-12-20, #52, #53)
 
 How fast players drift apart, how noisy their readings are, and how fast the loop brings a player back after a start, a stall or a pause. Plugin at fbf9887 unless noted, Lyrion 9.1.1.

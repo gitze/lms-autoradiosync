@@ -185,6 +185,15 @@ sub reference {
 	return;
 }
 
+# $station's listeners hear, or may hear, an ad: who joins them now would hear it too
+sub inAd {
+	my $station = shift;
+	return 1 if $station->ad;
+	return 0 unless $station->{adEnd};
+	my (undef, $pos) = reference($station);
+	return !defined $pos || $pos < $station->{adEnd};
+}
+
 # where a new listener starts: just ahead of the others, or at the live edge; and the station time it joins
 # the others at, if it has any to follow, and how far ahead that is, if it has the audio to start in time
 sub startByte {
@@ -236,7 +245,7 @@ sub _onResume {
 	for my $station (Plugins::AutoRadioSync::Station->all) {
 		my $l = $station->{listeners};
 		next unless grep { $_ ne $client->id } keys %$l;
-		next unless $l->{ $client->id } || Plugins::AutoRadioSync::HTTP::solo($station->{url}, $client);
+		next unless $l->{ $client->id } || Plugins::AutoRadioSync::HTTP::solo($station->{url}, $client) && !inAd($station);    # else _tick gathers it
 		main::INFOLOG && $log->info($client->name . " resumes: rejoining $station->{url}");
 		restart($client);
 	}
@@ -321,6 +330,7 @@ sub _tick {
 
 	for my $station (Plugins::AutoRadioSync::Station->all) {
 		my @listeners = values %{ $station->{listeners} };
+		Plugins::AutoRadioSync::HTTP::gather($station) if @listeners;
 		next unless @listeners > 1;
 
 		$_->{client}->requestStatus for @listeners;    # fresh play points for the next tick

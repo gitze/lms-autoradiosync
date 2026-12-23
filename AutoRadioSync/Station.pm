@@ -19,6 +19,7 @@ use constant ALONE_AFTER  => 3;     # a player left alone on it plays it as core
 my $log = logger('plugin.autoradiosync');
 
 my %stations;    # url => station
+our %ads;        # url => 1: a connection to it has carried an ad, so a new one may start with one
 
 sub all { values %stations }
 
@@ -59,8 +60,12 @@ sub _open {
 				# Async::HTTP always asks for ICY metadata; it must never reach the players
 				$self->{icy} = Plugins::AutoRadioSync::Icy->new($h->header('icy-metaint') || 0);
 			}
+			my $ad = $self->{icy}{ad};
 			my ($audio, @titles) = $self->{icy}->strip($$dataref);
 			$self->_append($audio);
+			$self->{adEnd} = $self->{t} if $ad || $self->{icy}{ad};    # station time: the last ad ends before it
+			$ads{$url} = 1 if $self->{icy}{ad};
+			main::INFOLOG && $log->info("$url: " . ($ad ? 'the ad is over' : 'an ad starts')) if ($ad || 0) != ($self->{icy}{ad} || 0);
 			if (@titles) {
 				$self->{nowPlaying} = $titles[-1];
 				# core shows it once the player gets there (it delays by the player's buffer);
@@ -159,6 +164,9 @@ sub kbps { int($_[0]->_bps * 8 / 1000 + 0.5) }
 # station time at the live edge
 sub liveTime { $_[0]->{t} }
 
+# an ad is arriving, or it is not known yet whether one is
+sub ad { my $icy = $_[0]->{icy}; !$icy || ($icy->{ad} // 1) }
+
 sub release {
 	my ($self, $clientId) = @_;
 	delete $self->{listeners}{$clientId};
@@ -166,11 +174,12 @@ sub release {
 	Slim::Utils::Timers::setTimer($self, Time::HiRes::time() + ALONE_AFTER, \&_alone) if keys %{ $self->{listeners} } == 1;
 }
 
-# the one player left restarts and gets the station as core gives it (HTTP::whyNot); not a paused one: the restart would play it
+# the one player left restarts and gets the station as core gives it (HTTP::whyNot); not a paused one: the restart would play it;
+# nor on a station that sends ads: its new connection could start with one
 sub _alone {
 	my $self = shift;
 	my @l = grep { $_ } values %{ $self->{listeners} };
-	return if $self->{closed} || @l != 1 || !$l[0]->{client}->isPlaying;
+	return if $self->{closed} || $ads{ $self->{url} } || @l != 1 || !$l[0]->{client}->isPlaying;
 	main::INFOLOG && $log->info($l[0]->{client}->name . " is alone on $self->{url}: playing it as core does");
 	Plugins::AutoRadioSync::Plugin::restart($l[0]->{client});
 }
