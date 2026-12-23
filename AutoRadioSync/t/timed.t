@@ -70,6 +70,17 @@ subtest 'its output and start delays are taken off its start time' => sub {
 	cmp_ok abs(startAt($p) - ($due - 0.150)), '<', 0.005, '150 ms earlier';
 };
 
+# it drops the first MP3 frame it decodes (relay.t): what it plays first is the second one
+subtest 'a Squeezebox Radio starts as its reference plays the second frame it got' => sub {
+	my $p = FakeLyrion::Client->new('tradio');
+	$p->{model} = 'baby';
+	my ($ref, $s1, $s2) = joined($p);
+	my $second = $s2->{station}->timeAt($s2->{start}) + 1152 / 44100;
+	my $due = Time::HiRes::time() + $second - Plugins::AutoRadioSync::Plugin::position($s1);
+	FakeLyrion::stat($p, 'STMl');
+	cmp_ok abs(startAt($p) - $due), '<', 0.005, 'started at that moment';
+};
+
 # spike: squeezelite starts writing at its start time, behind its output buffer (PulseAudio there: 0.26-0.39 s)
 subtest 'what it learnt it plays late is taken off too' => sub {
 	my $p = FakeLyrion::Client->new('t4');

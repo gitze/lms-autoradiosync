@@ -71,8 +71,9 @@ subtest 'a new listener starts on a frame just ahead of where the others play' =
 # in the frames before it (bit reservoir); $mdb gives it per frame. Tag in byte 10 on, past the side info in byte 40. A second player joins
 # 0.3 s ahead of the first; it reports 1 s played. Returns its first frame, its position and what it got.
 my $reservoir = sub {
-	my ($name, $mdb) = @_;
+	my ($name, $mdb, $model) = @_;
 	my ($p1, $p2) = map { FakeLyrion::Client->new("$name$_") } 1, 2;
+	$p2->{model} = $model;
 	my $url = "http://radio.test/$name";
 	my $s1 = FakeLyrion::tune($url, $p1);
 	FakeLyrion::feed(FakeLyrion::station_http(),
@@ -108,6 +109,19 @@ subtest 'an MP3 station where every join loses two frames' => sub {
 	cmp_ok abs(($first - 1) * 1152 / 44100 - 2.3), '<', 0.027, 'first frame 0.3 s ahead of the first player, which counts from frame 1 too';
 	is_deeply [map { $mdbOf->($audio, $_) } 0 .. 2], [0, 381, 460], 'two frames blanked, the third as sent';
 };
+
+# SqueezePlay drops the first frame it decodes, played and counted nowhere (decode_mad.c: it looks for a Xing header there):
+# its elapsed counts from the second frame sent, blanked or not
+for my $case (['a Squeezebox Radio', 'baby', 1], ['a Touch', 'fab4', 1], ['SqueezePlay on a computer', 'squeezeplay', 1], ['a Boom', 'boom', 0], ['squeezelite', 'squeezelite', 0]) {
+	my ($who, $model, $drops) = @$case;
+	subtest "MP3: the position of $who counts from the " . ($drops ? 'second' : 'first') . ' frame' => sub {
+		for my $mdb (0, 460) {
+			my ($first, $pos) = $reservoir->("drop$model$mdb", sub { $mdb }, $model);
+			is $first, 90, 'it starts on the same frame as any player' unless $mdb;
+			cmp_ok abs($pos - (($first - 1 + $drops) * 1152 / 44100 + 1.0)), '<', 0.001, $mdb ? 'two frames blanked' : 'no frame blanked';
+		}
+	};
+}
 
 subtest 'a player with a start delay starts that much further ahead' => sub {
 	my $url = 'http://radio.test/startdelay';
@@ -156,8 +170,14 @@ subtest 'an AAC station: a new listener starts on an ADTS frame' => sub {
 
 	# frames last 1024 / 48000 s = 21.33 ms, whatever the header says about the bitrate:
 	# 2.0 s + 0.3 s lead = 107.8 frames, so it starts on the 109th frame
-	my $audio = FakeLyrion::drain(FakeLyrion::tune($url, $p2));
+	my $s2 = FakeLyrion::tune($url, $p2);
+	my $audio = FakeLyrion::drain($s2);
 	is ord substr($audio, 7, 1), 109, 'first frame is frame 109';
+
+	$p2->{model} = 'baby';
+	$s2 = FakeLyrion::tune($url, $p2);
+	$audio = FakeLyrion::drain($s2);
+	cmp_ok abs($s2->{startSec} - (ord(substr($audio, 7, 1)) - 1) * 1024 / 48000), '<', 0.001, 'a Squeezebox Radio too counts from the first AAC frame';
 };
 
 subtest 'a station that announces the wrong bitrate: the start still matches' => sub {
