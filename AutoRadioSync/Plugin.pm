@@ -78,6 +78,8 @@ sub initPlugin {
 
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + TICK, \&_tick);
 	Slim::Control::Request::subscribe(\&_onResume, [['playlist'], ['pause']]);
+	Slim::Control::Request::subscribe(\&_onSync, [['playlist'], ['sync']]);
+	Slim::Control::Request::subscribe(\&_onPower, [['power']]);
 	$coreStat = $Slim::Networking::Slimproto::message_handlers{STAT};
 	Slim::Networking::Slimproto::addHandler(STAT => \&_stat) if $coreStat;
 }
@@ -98,7 +100,7 @@ sub postinitPlugin {
 
 sub shutdownPlugin {
 	Slim::Utils::Timers::killTimers(undef, \&_tick);
-	Slim::Control::Request::unsubscribe(\&_onResume);
+	Slim::Control::Request::unsubscribe($_) for \&_onResume, \&_onSync, \&_onPower;
 	Slim::Networking::Slimproto::addHandler(STAT => $coreStat) if $coreStat;
 	Slim::Player::ProtocolHandlers->registerHandler($_ => $core{$_}) for keys %core;
 }
@@ -230,6 +232,7 @@ sub _onResume {
 	my $request = shift;
 	return if $request->getParam('_newvalue');
 	my $client = $request->client or return;
+	return if ungrouped($client);
 	for my $station (Plugins::AutoRadioSync::Station->all) {
 		my $l = $station->{listeners};
 		next unless grep { $_ ne $client->id } keys %$l;
@@ -238,6 +241,29 @@ sub _onResume {
 		restart($client);
 	}
 }
+
+# The last player of a sync group plays on with the stream core opened for the group, which the relay left to core.
+# Now it is a player like any other: it joins those on the station, or is alone there until one comes (#65)
+sub ungrouped {
+	my $client = shift;
+	my $song = $client->isPlaying && $client->streamingSong or return;
+	return if ($song->currentTrackHandler || '') !~ /AutoRadioSync/;    # its plugin handles the stream itself
+	return if grep { $_->{listeners}{ $client->id } } Plugins::AutoRadioSync::Station->all;
+	return unless Plugins::AutoRadioSync::HTTP::relays($client, $song);
+	main::INFOLOG && $log->info($client->name . ' is left over from a sync group: joining the others on ' . $song->streamUrl);
+	restart($client);
+	return 1;
+}
+
+# core notifies it for the group's (new) master after each change of its players, and for the one that left, which it stopped
+sub _onSync {
+	my $client = $_[0]->client or return;
+	my @on = $client->controller->activePlayers;
+	ungrouped($on[0]) if @on == 1;
+}
+
+# a player switched off stays in its group, but core stops it and plays on with the others
+sub _onPower { my $client = $_[0]->client; _onSync(@_) if $client && !$client->power }
 
 # A joiner buffers with autostart off (ProtocolHandler::new). Core would start it as soon as its buffer is ready (STMl);
 # it starts when its reference plays its first byte instead, as core starts the players of a sync group (#51)

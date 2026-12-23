@@ -126,6 +126,7 @@ sub FakeLyrion::stat { my ($client, $code) = @_; my $data = $code . "\0" x 49; $
 # a player's StreamingController: what the plugin reads and sets on it
 package FakeLyrion::Controller;
 sub playerBufferReady { push @{ $_[1]{calls} }, ['bufferReady'] }
+sub activePlayers     { @{ $_[0]{active} || [] } }    # the switched-on players of its sync group
 
 package Slim::Networking::Async::HTTP;
 sub new          { my $s = bless {}, shift; push @FakeLyrion::http, $s; $s }
