@@ -41,6 +41,9 @@ sub replay {
 	return play($client, $client->{streamingSong}->streamUrl);
 }
 
+# the relay's connection delivers, with its first metadata block, and the loop runs: the first player joins if no ad plays
+sub tick { FakeLyrion::feed(FakeLyrion::station_http(), FakeLyrion::frame() x 40, @_); Plugins::AutoRadioSync::Plugin::_tick() }
+
 subtest 'a player alone on a station: as core' => sub {
 	my $a = player();
 	is play($a, station()), 'direct', 'direct stream';
@@ -57,6 +60,7 @@ subtest 'a second player on the station: relayed, and the first one restarted on
 	play($a, $url);
 	my $sb = play($b, $url);
 	isa_ok $sb, $RELAY, 'the newcomer';
+	tick();
 	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'the first player is restarted';
 	is_deeply $b->{calls}, [], 'the newcomer is not';
 	my $sa = replay($a);
@@ -64,6 +68,7 @@ subtest 'a second player on the station: relayed, and the first one restarted on
 	is $sa->{station}, $sb->{station}, '... on the same station';
 	is_deeply [@{$a->{calls}}, @{$b->{calls}}], [], 'no more restarts';
 	isa_ok play($c, $url), $RELAY, 'a third player';
+	tick();
 	is_deeply [@{$a->{calls}}, @{$b->{calls}}], [], '... restarts nobody';
 };
 
@@ -120,6 +125,7 @@ subtest 'two players starting at once: the second one finds the first' => sub {
 	my ($a, $b) = (player(), player());
 	is play($a, $url), 'direct', 'the first opens its stream alone';
 	isa_ok play($b, $url), $RELAY, 'the second, right after';
+	tick();
 	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'the first joins it';
 };
 
@@ -131,8 +137,10 @@ subtest 'a newcomer the relay does not take: the first one stays as core plays i
 	is play($synced, $url), 'direct', 'a player in a sync group';
 	my $excluded = player(); $FakeLyrion::prefs{ $excluded->id }{exclude} = 1;
 	is play($excluded, $url), 'direct', 'an excluded player';
+	Plugins::AutoRadioSync::Plugin::_tick();
 	is_deeply $a->{calls}, [], 'the first is not restarted';
 	isa_ok play(player(), $url), $RELAY, 'a player the relay takes';
+	tick();
 	is_deeply $a->{calls}, [['playlist', 'jump', 0]], '... still finds the first';
 };
 
@@ -142,12 +150,14 @@ subtest 'a paused first player joins when it plays again' => sub {
 	play($a, $url);
 	$a->{paused} = 1;
 	isa_ok play($b, $url), $RELAY, 'the newcomer';
+	tick();
 	is_deeply $a->{calls}, [], 'the paused one is not restarted: that would play it';
 	$a->{paused} = 0;
 	FakeLyrion::notify($a, 'playlist', 'pause', 0);
 	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'on play it is';
 	isa_ok replay($a), $RELAY, '... and joins';
 	play(player(), $url);
+	tick();
 	is_deeply $a->{calls}, [], 'a third player does not restart it again';
 };
 
@@ -196,6 +206,7 @@ subtest 'a group is dissolved with nobody else on the station: it plays on until
 	FakeLyrion::notify($a, 'playlist', 'sync');
 	is_deeply $a->{calls}, [], 'not restarted';
 	isa_ok play($b, $url), $RELAY, 'the player that left starts the station again';
+	tick();
 	is_deeply $a->{calls}, [['playlist', 'jump', 0]], '... and the other one joins it';
 };
 
@@ -254,6 +265,7 @@ subtest 'a player alone on a station is put into a group: a newcomer does not re
 	is play($a, $url), 'direct', 'alone';
 	group($url, $a, player());
 	is play(player(), $url), 'direct', 'the newcomer is alone outside the group';
+	Plugins::AutoRadioSync::Plugin::_tick();
 	is_deeply $a->{calls}, [], 'the group plays on';
 };
 
@@ -267,6 +279,7 @@ subtest 'players resumed on a station whose stream URL differs per request: one 
 	my $s2 = $open->($p[1], 2);
 	isa_ok $s2, $RELAY, 'the second one 2.5 s later';
 	is $s2->{station}{url}, $station, '... on the station by its URL';
+	tick();
 	is_deeply $p[0]{calls}, [['playlist', 'jump', 0]], 'the first one joins it';
 	isa_ok $open->($p[2], 3), $RELAY, 'the third one';
 	isa_ok $open->($p[0], 4), $RELAY, 'the first one on its restart';
@@ -289,6 +302,7 @@ subtest 'a TuneIn station: the newcomer takes the entry the first one plays' => 
 	my $sb = $open->($b, 0);
 	isa_ok $sb, $RELAY, 'the newcomer';
 	is $b->{streamingSong}->streamUrl, $entries[1]->url, '... on the entry the first one plays';
+	tick();
 	is_deeply $a->{calls}, [['playlist', 'jump', '+0']], 'the first is restarted';
 	my $sa = $open->($a, 0);    # core plays the next entry on +0
 	is $sa->{station}, $sb->{station}, '... and joins the newcomer';
@@ -326,6 +340,77 @@ subtest 'the station drops for a player alone on the relay, or whose partner sto
 	drop($sa->{station});
 	$b->{stopped} = 1;
 	is replay($a, $sa), 'direct', 'the other one stopped meanwhile';
+	is_deeply $a->{calls}, [], 'not restarted';
+};
+
+# some stations send every new connection an ad first, inside the stream; AdsWizz marks it in the metadata
+sub icy { my $m = shift; $m .= "\0" x (-length($m) % 16); chr(length($m) / 16) . $m }
+my $AD = icy("StreamTitle='';StreamUrl='';adw_ad='true';durationMilliseconds='27062';insertionType='preroll';");
+sub audio { FakeLyrion::feed(FakeLyrion::station_http(), FakeLyrion::frame() x 40 . ($_[0] // chr(0)), 'icy-metaint' => 40 * 417) }    # 1.04 s
+sub loop { Plugins::AutoRadioSync::Plugin::_tick() }
+# $client plays $sec of the station (squeezelite's play point: [now, when its stream started, elapsed])
+sub at { my ($client, $stream, $sec) = @_; my $now = Time::HiRes::time(); $client->{pp} = [$now, $now - ($sec - $stream->{startSec}), $sec - $stream->{startSec}] }
+
+subtest 'the relay gets an ad first: only the newcomer hears it, the first player joins after it' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	loop();
+	is_deeply $a->{calls}, [], 'not before the station says whether it is an ad';
+	audio($AD);
+	audio() for 1 .. 5;
+	FakeLyrion::drain($sb);
+	at($b, $sb, 2);
+	loop();
+	is_deeply $a->{calls}, [], 'not while the ad arrives';
+	$a->{paused} = 1; $a->{paused} = 0;
+	FakeLyrion::notify($a, 'playlist', 'pause', 0);
+	is_deeply $a->{calls}, [], '... nor when it plays again after a pause';
+	audio(icy("StreamTitle='A - B';"));    # the ad ends within these 1.04 s, 7.3 s after the start
+	audio() for 1 .. 5;
+	at($b, $sb, 6);
+	loop();
+	is_deeply $a->{calls}, [], 'not while the newcomer still hears it';
+	delete $b->{pp};
+	loop();
+	is_deeply $a->{calls}, [], 'nor while it is not known what the newcomer hears';
+	at($b, $sb, 7.5);
+	loop();
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'then it joins';
+	my $sa = replay($a);
+	isa_ok $sa, $RELAY, 'the first player';
+	cmp_ok $sa->{pos}, '>=', 7 * 40 * 417, '... after the ad';
+
+	$b->{stopped} = 1; $sb->close;
+	FakeLyrion::fire($sa->{station});
+	is_deeply $a->{calls}, [], 'the newcomer leaves: the first one stays, a new connection could bring the ad again';
+};
+
+subtest 'only the first player\'s own direct stream had an ad: left alone, it stays on the relay too' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	$H->parseMetadata($a, $a->{streamingSong}, "StreamTitle='';adw_ad='true';insertionType='preroll';");
+	is_deeply $FakeLyrion::titles[-1], [$a->id, "StreamTitle='';adw_ad='true';insertionType='preroll';"], 'core gets the metadata as before';
+	my $sb = play($b, $url);
+	tick();
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'it joins the newcomer at once';
+	my $sa = replay($a);
+	$b->{stopped} = 1; $sb->close;
+	FakeLyrion::fire($sa->{station});
+	is_deeply $a->{calls}, [], 'and stays when that one leaves';
+};
+
+subtest 'the newcomer leaves during the ad: the first player is left alone' => sub {
+	my $url = station();
+	my ($a, $b) = (player(), player());
+	play($a, $url);
+	my $sb = play($b, $url);
+	audio($AD);
+	$b->{stopped} = 1; $sb->close;
+	audio(icy("StreamTitle='A - B';"));
+	loop();
 	is_deeply $a->{calls}, [], 'not restarted';
 };
 

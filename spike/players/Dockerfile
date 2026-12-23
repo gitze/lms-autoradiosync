@@ -4,6 +4,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m player
 COPY asound.conf /etc/asound.conf
-COPY start.sh measure.py gaps.py handover.py /usr/local/bin/
+COPY start.sh measure.py gaps.py handover.py heard.py /usr/local/bin/
 USER player
 ENTRYPOINT ["/usr/local/bin/start.sh"]
