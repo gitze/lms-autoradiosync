@@ -169,16 +169,28 @@ subtest 'an AAC station: a new listener starts on an ADTS frame' => sub {
 	$p1->{pp} = [$now, $now - 2.0, 2.0];
 
 	# frames last 1024 / 48000 s = 21.33 ms, whatever the header says about the bitrate:
-	# 2.0 s + 0.3 s lead = 107.8 frames, so it starts on the 109th frame
+	# 2.0 s + 0.3 s lead = 107.8 frames, and the first player plays from its second frame (below): it starts on the 110th
 	my $s2 = FakeLyrion::tune($url, $p2);
 	my $audio = FakeLyrion::drain($s2);
-	is ord substr($audio, 7, 1), 109, 'first frame is frame 109';
-
-	$p2->{model} = 'baby';
-	$s2 = FakeLyrion::tune($url, $p2);
-	$audio = FakeLyrion::drain($s2);
-	cmp_ok abs($s2->{startSec} - (ord(substr($audio, 7, 1)) - 1) * 1024 / 48000), '<', 0.001, 'a Squeezebox Radio too counts from the first AAC frame';
+	is ord substr($audio, 7, 1), 110, 'first frame is frame 110';
 };
+
+# AAC: faad2 (squeezelite, and the server where it converts for a Boom) gives nothing for the first frame. fdk-aac (SqueezePlay)
+# gives it, but its limiter holds the sound back by 15 ms. Neither is counted in the elapsed time (#67)
+for my $case (['a Squeezebox Radio', 'baby', 0, -0.015], ['a Touch', 'fab4', 0, -0.015], ['SqueezePlay on a computer', 'squeezeplay', 0, -0.015], ['a Boom', 'boom', 1, 0], ['squeezelite', 'squeezelite', 1, 0]) {
+	my ($who, $model, $drops, $limiter) = @$case;
+	subtest "AAC: the position of $who counts from " . ($drops ? 'the second frame' : '15 ms before the first frame') => sub {
+		for (['AAC-LC, 48 kHz', 0x4C, 48000], ['AAC-LC, 44.1 kHz', 0x50, 44100], ['HE-AAC, 48 kHz (24 kHz in its header)', 0x58, 24000]) {
+			my ($name, $byte, $rate) = @$_;
+			my $p = FakeLyrion::Client->new("aac$model$rate");
+			$p->{model} = $model;
+			my $s = FakeLyrion::tune("http://radio.test/aac$model$rate", $p);
+			FakeLyrion::feed(FakeLyrion::station_http(), join('', map { pack('C7', 0xFF, 0xF1, $byte, 0x80, 300 >> 3, ((300 & 7) << 5) | 0x1F, 0xFC) . chr($_) x 293 } 1 .. 200), 'icy-br' => 96);
+			my $first = ord substr(FakeLyrion::drain($s), 7, 1);
+			cmp_ok abs($s->{startSec} - (($first - 1 + $drops) * 1024 / $rate + $limiter)), '<', 0.0001, $name;
+		}
+	};
+}
 
 subtest 'a station that announces the wrong bitrate: the start still matches' => sub {
 	my $url = 'http://radio.test/liar';

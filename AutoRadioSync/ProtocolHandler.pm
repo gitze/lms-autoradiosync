@@ -37,9 +37,17 @@ sub stationKey {
 	return length $kept ? "$base?$kept" : $base;
 }
 
-# players that drop the first MP3 frame they decode, played and counted nowhere: SqueezePlay looks for a Xing header in it
-# (decode_mad.c, #66). squeezelite does so only with a LAME header
-my %dropsFirst = map { $_ => 1 } qw(baby fab4 squeezeplay);
+# what a decoder plays at elapsed 0, in seconds after the start of the first frame, whose duration is $frame. Counted nowhere:
+# MP3: SqueezePlay drops the first frame, it looks for a Xing header in it (decode_mad.c, #66). squeezelite only with a LAME header
+# AAC: faad2 (squeezelite, and the server where it converts) gives nothing for the first frame. fdk-aac (SqueezePlay) gives it,
+# but its limiter holds the sound back by 15 ms (#67)
+my %squeezePlay = map { $_ => 1 } qw(baby fab4 squeezeplay);
+
+sub decoderSkips {
+	my ($model, $mp3, $frame) = @_;
+	return $squeezePlay{$model} ? $frame : 0 if $mp3;
+	return $squeezePlay{$model} ? -0.015 : $frame;
+}
 
 our %lastRead;    # client id => when it last read a relay stream: it has played since
 
@@ -114,7 +122,8 @@ sub sysread {
 		if (!defined $lost) { $! = EINTR; return undef }    # the frames after it are not here yet
 		my $sec = $s->timeAt($start);
 		if (!defined $sec) { $! = EINTR; return undef }    # not indexed yet
-		$sec += Plugins::AutoRadioSync::Align::frameDuration(\$s->{buf}, $i) if $dropsFirst{ $self->{client}->model || '' } && (ord(substr($s->{buf}, $i + 1, 1)) & 0xFE) == 0xFA;    # MP3, not ADTS
+		my $mp3 = (ord(substr($s->{buf}, $i + 1, 1)) & 0xFE) == 0xFA;    # not ADTS
+		$sec += decoderSkips($self->{client}->model || '', $mp3, Plugins::AutoRadioSync::Align::frameDuration(\$s->{buf}, $i));
 		$self->{pos} = $self->{start} = $start;
 		$self->{startSec} = $sec;
 		$self->{head} = Plugins::AutoRadioSync::Align::blank(\$s->{buf}, $i, $lost);
