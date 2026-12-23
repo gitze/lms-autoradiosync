@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 ### New
 
@@ -23,7 +23,7 @@
 - **Lyrion 9 only.** The plugin is offered for Lyrion 9. A future Lyrion 10 will not install it until it has been tested there.
 - **Sound starts about a quarter of a second later** than before after pressing play, so that the player starts in step.
 - **The correction threshold comes from Lyrion:** the plugin uses each player's *Minimum sync adjustment* (Player settings → Synchronization), 10 ms by default. If the settings page shows a player's offset wandering by a few milliseconds and it is corrected back and forth, raise that value on it, for example to 20 ms.
-- **No more *Player Audio Delay* for Echo devices:** if you set it to about 70 ms on Echo devices with the squeezelite add-on, as the README suggested, set it back to 0.
+- **No more *Player Audio Delay* for Echo devices:** if you set it to about 70 ms on Echo devices with the squeezelite add-on, as the README suggested, set it back to 0. Also update that add-on to [0.6.2](https://github.com/gitze/techo5-squeezelite/releases): older versions play up to 30 thousandths of a second late.
 
 ### Fixed
 
