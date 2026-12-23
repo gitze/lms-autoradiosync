@@ -60,7 +60,7 @@ sub relays {
 	my $log = Slim::Utils::Log::logger('plugin.autoradiosync');
 	delete(($dropped{ station($song) } || {})->{ $client->id }) if $client && $song;
 	if    ($client && ($why || '') eq ALONE) { $solo{ station($song) }{ $client->id } = $client }
-	elsif ($client && !$why) { delete(($solo{ station($song) } || {})->{ $client->id }) }    # on the relay now
+	elsif ($client && $song) { delete(($solo{ station($song) } || {})->{ $client->id }) }    # on the relay now, or in a sync group (#65)
 	my $what = ($client ? $client->name : '?') . ': ' . ($song ? $song->streamUrl : '?');
 	if ($why) { main::INFOLOG && $log->info("$what not relayed: $why") }
 	else      { main::DEBUGLOG && $log->is_debug && $log->debug("$what relayed") }

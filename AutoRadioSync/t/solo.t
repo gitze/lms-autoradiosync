@@ -151,6 +151,112 @@ subtest 'a paused first player joins when it plays again' => sub {
 	is_deeply $a->{calls}, [], 'a third player does not restart it again';
 };
 
+# Lyrion's sync group: one controller, one stream, opened for the first player. It plays on when the others go
+sub group {
+	my ($url, @c) = @_;
+	my $controller = $c[0]->controller;
+	$controller->{active} = [@c];
+	$_->{controller} = $controller, $_->{synced} = 1 for @c;
+	play($c[0], $url, handler => $H);
+	$_->{streamingSong} = $c[0]{streamingSong} for @c;
+	return @c;
+}
+
+# the others leave the group of $client: core stops them (StreamingController::unsync, playerInactive)
+sub left {
+	my ($client, @gone) = @_;
+	$_->{stopped} = 1 for @gone;
+	$client->controller->{active} = [$client];
+	$_->{synced} = 0 for $client, @gone;
+}
+
+subtest 'a group is dissolved with others on the station: the player that plays on joins them' => sub {
+	my $url = station();
+	my ($a, $b) = group($url, player(), player());
+	my ($c, $d) = (player(), player());
+	is play($c, $url), 'direct', 'the first one outside the group is alone';
+	isa_ok play($d, $url), $RELAY, 'the second one';
+	is_deeply $a->{calls}, [], 'the group is left alone';
+	left($a, $b);
+	delete $b->{controller};
+	FakeLyrion::notify($b, 'playlist', 'sync');
+	FakeLyrion::notify($a, 'playlist', 'sync');
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'the one that plays on is restarted';
+	is_deeply $b->{calls}, [], 'the one core stopped is not';
+	isa_ok replay($a), $RELAY, '... and joins';
+	$a->{streamingSong}{handler} = $H;
+	FakeLyrion::notify($a, 'playlist', 'sync');
+	is_deeply $a->{calls}, [], 'once';
+};
+
+subtest 'a group is dissolved with nobody else on the station: it plays on until somebody comes' => sub {
+	my $url = station();
+	my ($a, $b) = group($url, player(), player());
+	left($a, $b);
+	FakeLyrion::notify($a, 'playlist', 'sync');
+	is_deeply $a->{calls}, [], 'not restarted';
+	isa_ok play($b, $url), $RELAY, 'the player that left starts the station again';
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], '... and the other one joins it';
+};
+
+subtest 'a group gets smaller: still a group' => sub {
+	my $url = station();
+	my ($a, $b, $c) = group($url, player(), player(), player());
+	play(player(), $url);
+	$c->{stopped} = 1;
+	$a->controller->{active} = [$a, $b];
+	FakeLyrion::notify($a, 'playlist', 'sync');
+	is_deeply $a->{calls}, [], 'left alone';
+};
+
+subtest 'the others of a group are switched off: the one left joins, whichever it is' => sub {
+	my $url = station();
+	my ($a, $b) = group($url, player(), player());
+	play(player(), $url);
+	left($b, $a);
+	$a->{power} = 0;
+	FakeLyrion::notify($a, 'power', 0);
+	is_deeply $b->{calls}, [['playlist', 'jump', 0]], 'restarted';
+	is_deeply $a->{calls}, [], 'the one switched off is not';
+	my $c = player();
+	$c->{streamingSong} = FakeLyrion::Song->new(url => $url, client => $c, handler => $H);
+	$c->controller->{active} = [$c];
+	FakeLyrion::notify($c, 'power', 1);
+	is_deeply $c->{calls}, [], 'nor one switched on: its stream is still opening';
+};
+
+subtest 'a group is dissolved while paused: the player joins when it plays again' => sub {
+	my $url = station();
+	my ($a, $b) = group($url, player(), player());
+	play(player(), $url);
+	$a->{paused} = 1;
+	left($a, $b);
+	FakeLyrion::notify($a, 'playlist', 'sync');
+	is_deeply $a->{calls}, [], 'not while it is paused: that would play it';
+	$a->{paused} = 0;
+	FakeLyrion::notify($a, 'playlist', 'pause', 0);
+	is_deeply $a->{calls}, [['playlist', 'jump', 0]], 'on play it is restarted';
+};
+
+subtest 'a group on a station of a plugin that handles the stream itself: left alone' => sub {
+	my $url = station();
+	my ($a, $b) = group($url, player(), player());
+	play(player(), $url);
+	$a->{streamingSong}{handler} = 'Plugins::Other::ProtocolHandler';
+	left($a, $b);
+	FakeLyrion::notify($a, 'playlist', 'sync');
+	is_deeply $a->{calls}, [], 'not restarted';
+};
+
+subtest 'a player alone on a station is put into a group: a newcomer does not restart it' => sub {
+	my $url = station();
+	my $a = player();
+	is play($a, $url), 'direct', 'alone';
+	group($url, $a, player());
+	is play(player(), $url), 'direct', 'the newcomer is alone outside the group';
+	is_deeply $a->{calls}, [], 'the group plays on';
+};
+
 # After a direct stream core keeps the URL the player got (a load balancer's host, a token) as the song's streamUrl,
 # and a resume or restart opens the same song again; Song::open hands the handler the track's URL (#50, home server)
 subtest 'players resumed on a station whose stream URL differs per request: one station' => sub {

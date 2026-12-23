@@ -27,6 +27,7 @@
 
 ### Fixed
 
+- **Out of a sync group, into step:** when a Lyrion sync group is dissolved, or its other players are switched off, the player that plays on now gets in step with the others on the station. Before, it stayed out of step until you started the station on it again.
 - Echo devices with the squeezelite add-on, and other players that decode MP3 the same way, no longer play a few hundredths of a second late after tuning in.
 - When the player the others follow stalls for a few seconds, an AirPlay speaker no longer pauses along with it and then jumps back.
 - Rarely, a player stayed silent after the plugin had restarted its station (for example after a TuneIn ad). It is now started again by itself after 5 seconds.
