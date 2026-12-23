@@ -78,15 +78,27 @@ sub canDirectStreamSong {
 sub relayed {
 	my $args = shift;
 	return unless relays($args->{client}, $args->{song});
-	my $stream = Plugins::AutoRadioSync::ProtocolHandler->new($args);
-	# the players that had the station to themselves join the newcomer; a paused one when it plays again (Plugin::_onResume)
-	for my $c (solos($stream->{station}{url}, $args->{client})) {
-		next unless $c->isPlaying;
-		delete $solo{ $stream->{station}{url} }{ $c->id };
-		main::INFOLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->info($c->name . ' joins ' . $args->{client}->name . ' on the relay');
+	return Plugins::AutoRadioSync::ProtocolHandler->new($args);
+}
+
+# core hands it the metadata a player reports from its direct stream: does the station send ads?
+sub parseMetadata {
+	my ($class, $client, $song, $metadata) = @_;
+	$Plugins::AutoRadioSync::Station::ads{ station($song) } = 1 if ref $song && $metadata =~ /adw_ad='true'/;
+	return $class->SUPER::parseMetadata($client, $song, $metadata);
+}
+
+# the players that had the station to themselves join the others on the relay (Plugin::_tick), once these are past the ad
+# the relay's connection may have started with; a paused one when it plays again (Plugin::_onResume)
+sub gather {
+	my $station = shift;
+	my @alone = grep { $_->isPlaying } solos($station->{url}) or return;
+	return if Plugins::AutoRadioSync::Plugin::inAd($station);
+	for my $c (@alone) {
+		delete $solo{ $station->{url} }{ $c->id };
+		main::INFOLOG && Slim::Utils::Log::logger('plugin.autoradiosync')->info($c->name . ' joins the others on the relay');
 		Plugins::AutoRadioSync::Plugin::restart($c);
 	}
-	return $stream;
 }
 
 sub new { my ($class, $args) = @_; relayed($args) || $class->SUPER::new($args) }

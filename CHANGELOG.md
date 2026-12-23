@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **No second round of ads:** some stations play an ad to every new listener, for example The Christmas Channel. When a second player tuned in to such a station, the first one heard the ad again, and once more when the second one left. Now it plays on and gets in step once the ad is over on the second player; when it is left alone, it stays on the plugin's stream. This works for stations that mark their ads in the stream (AdsWizz).
+
 ## 1.1.0
 
 ### New

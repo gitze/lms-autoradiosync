@@ -5,6 +5,8 @@ http://radio:8000/two.mp3 is a second station: as live.mp3, 150 s further on in 
 http://radio:8000/preroll.m3u is a TuneIn-like playlist: a 5 s on-demand ad (Content-Length; its URL changes with every fetch, as TuneIn's), then live.mp3 (#35).
 http://radio:8000/preroll-redirect.m3u is the same, but the ad's first fetch (Lyrion's scan) gets a redirect 2 s late,
 later ones (the player) the ad in real time (#47).
+http://radio:8000/live-ad.mp3 is live.mp3, but every connection hears a 15 s ad (a tone) first, inside the stream and marked
+in the ICY metadata as AdsWizz does.
 
 Plays /noise.mp3 in a loop at real-time speed. The position follows the wall clock,
 so a restarted server goes on "live". While /tmp/down exists the server is gone:
@@ -13,6 +15,7 @@ open connections end and new ones are refused (see Dockerfile).
 import http.server, os, threading, time
 
 DATA = open("/noise.mp3", "rb").read()
+AD = open("/ad.mp3", "rb").read()
 BPS = 16000        # 128 kbit/s
 BURST = int(os.environ.get("BURST") or 2) * BPS    # sent at once, like real stations (s)
 METAINT = 16000
@@ -57,8 +60,23 @@ class Station(http.server.BaseHTTPRequestHandler):
 
         pos = (int(time.time() * BPS) + (150 * BPS if two else 0)) % len(DATA)
         t0, sent, toMeta = time.time(), 0, METAINT
+        ad = AD if self.path.startswith("/live-ad") else b""
+        marked = False
         while True:
             due = BURST + int((time.time() - t0) * BPS) - sent
+            while due > 0 and ad:
+                n = min(due, len(ad), toMeta if icy else due)
+                self.wfile.write(ad[:n])
+                ad, sent, due, toMeta = ad[n:], sent + n, due - n, toMeta - n
+                if icy and toMeta == 0:
+                    # marked once, as the real one; the blocks after it are empty until the ad is over
+                    meta = b"" if marked else b"StreamTitle='';StreamUrl='';adw_ad='true';durationMilliseconds='15000';adId='1';insertionType='preroll';"
+                    meta += b"\0" * (-len(meta) % 16)
+                    self.wfile.write(bytes([len(meta) // 16]) + meta)
+                    toMeta, marked = METAINT, True
+                if not ad:
+                    # real stations cut on a frame: else the players lose frames there and are out of step by them
+                    pos = DATA.find(DATA[:2], int(time.time() * BPS) % (len(DATA) - 4 * METAINT))
             while due > 0:
                 n = min(due, len(DATA) - pos, toMeta if icy else due)
                 self.wfile.write(DATA[pos:pos + n])

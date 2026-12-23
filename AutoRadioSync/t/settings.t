@@ -68,6 +68,8 @@ subtest 'a paused or switched-off player on the relay: shown as such, not as mea
 	my @held = map { FakeLyrion::tune($url, $_) } $on, $paused, $off;
 	$paused->{paused} = 1;
 	@$off{qw(paused power)} = (1, 0);
+	FakeLyrion::feed(FakeLyrion::station_http(), FakeLyrion::frame());
+	Plugins::AutoRadioSync::Plugin::_tick();    # the player alone there until then joins them
 	my ($s) = grep { $_->{url} eq $url } @{ $S->handler(undef, {})->{stations} };
 	is_deeply { map { $_->{name} => $_->{state} } @{ $s->{players} } }, { on => undef, paused => 'paused', off => 'off' }, 'paused, off';
 };
