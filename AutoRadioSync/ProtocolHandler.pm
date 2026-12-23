@@ -37,6 +37,10 @@ sub stationKey {
 	return length $kept ? "$base?$kept" : $base;
 }
 
+# players that drop the first MP3 frame they decode, played and counted nowhere: SqueezePlay looks for a Xing header in it
+# (decode_mad.c, #66). squeezelite does so only with a LAME header
+my %dropsFirst = map { $_ => 1 } qw(baby fab4 squeezeplay);
+
 our %lastRead;    # client id => when it last read a relay stream: it has played since
 
 sub new {
@@ -110,6 +114,7 @@ sub sysread {
 		if (!defined $lost) { $! = EINTR; return undef }    # the frames after it are not here yet
 		my $sec = $s->timeAt($start);
 		if (!defined $sec) { $! = EINTR; return undef }    # not indexed yet
+		$sec += Plugins::AutoRadioSync::Align::frameDuration(\$s->{buf}, $i) if $dropsFirst{ $self->{client}->model || '' } && (ord(substr($s->{buf}, $i + 1, 1)) & 0xFE) == 0xFA;    # MP3, not ADTS
 		$self->{pos} = $self->{start} = $start;
 		$self->{startSec} = $sec;
 		$self->{head} = Plugins::AutoRadioSync::Align::blank(\$s->{buf}, $i, $lost);
