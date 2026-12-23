@@ -1,6 +1,6 @@
 Title: Add AutoRadioSync plugin repository
 
-AutoRadioSync lets players that tune into the same internet radio station play in sync, without grouping them. Pause, stop, volume and switching station stay per player. Tested with squeezelite players (piCorePlayer and others) and AirPlay speakers through the AirPlay bridge.
+AutoRadioSync lets players that tune into the same internet radio station play in sync, without grouping them. Pause, stop, volume and switching station stay per player. Tested with a Squeezebox Radio, squeezelite players (piCorePlayer and others) and AirPlay speakers through the AirPlay bridge.
 
 - Repository XML: https://raw.githubusercontent.com/gitze/lms-autoradiosync/main/repo.xml
 - Source and releases: https://github.com/gitze/lms-autoradiosync (GPL-2.0)
