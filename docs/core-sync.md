@@ -203,8 +203,12 @@ All devices TECHO5 supports (README and `echod/internal/hardware/speaker/paths_*
   - The two small moves in the readings (+19, +14 ms) fit Lyrion's estimate of the radio's clock, which it corrected by 16-21 ms every 200 s or so that afternoon (`trackJiffiesEpoch`).
   - So it stopped by the first pause (23:29:32.5) at the latest, about a second after the start. **What stopped it is open.** One suspect was the change of sample rate: the test stream had 44.1 kHz, the radio's stream before it in our logs 48 kHz. At the start of a track with another rate the process drains, closes and reopens the card (`:485`, `:994`, `:535`). A pause only writes zeros in the same loop. The test stream's low level plays no part in that code.
   - ARS did nothing of its own here: core started the radio, and ARS pauses through core's `pauseForInterval`, the same command as core's sync. On 21 December the radio took four pauses and many skips and played on.
-  - Tried on 23 December after a power cycle, at volume 0, straight from Lyrion without ARS: SRF 1 (48 kHz) and Radio Paradise (44.1 kHz) in turn, 20 starts, 5-6 s each. **No hang**, and the radio then played in its group again. So a change of rate does not hang it as a rule; with ten changes to 44.1 kHz a rare failure (up to about one in four) could still be missed.
-  - Not tried: a pause within a second or two of such a start, as in the trial. That it was the first pause is not ruled out.
+  - **Tried on 23 December after a power cycle, at volume 0: 82 starts, 38 of them from 48 to 44.1 kHz, no hang.**
+    - Straight from Lyrion without ARS, SRF 1 and Radio Paradise in turn: 20 starts.
+    - With ARS and two Echos, made to start early so that ARS pauses it at its first readings: 18 pauses (14-220 ms), 10 of them right after a change of rate, and 6 skips.
+    - The night's near-silent stream, the first time straight from the group's SRF 3: 9 starts with a skip, then 8 with a pause (19-1181 ms), all right after the change of rate.
+  - **Pauses work on this radio:** each of the 26 moved it by what ARS asked, within 10 ms, and so did the 15 skips. In the night five pauses of about 200 ms did not. That fits a sound output that had already stopped.
+  - So neither the change of rate, nor the pause, nor the stream hangs it as a rule. A rare failure remains possible (for the change of rate up to about 8 %, for a pause right after it about 15 %, at 95 % confidence). The trigger stays open.
 
 Not checked: music by ear, the fix on other models.
 
