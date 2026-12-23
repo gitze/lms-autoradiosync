@@ -184,10 +184,23 @@ All devices TECHO5 supports (README and `echod/internal/hardware/speaker/paths_*
 - Mixed versions in one group start further apart; core corrects it in 2-4 s.
 - **Single wrong readings, in both versions:** now and then one reading is wrong by 128 ms (0.6.1 also 47 and 85-92 ms). Core lets that player skip and then all others follow. ARS did not react to them.
   - Cause (shown with the unchanged player, slowed by 10 ms after each write): the player fills several blocks in a row and gave out its position at each one; in between it is up to 128 ms behind.
-  - Fix in the add-on (8f25e06 on `block-3072`, not released): the position counts once all blocks are written. Same group, 20 min at 20 ms: **0 corrections in 1135 readings**, sd 1.2-1.9 ms.
+  - Fix in the add-on (0.6.2, gitze/techo5-squeezelite PR 6, not merged yet): the position counts once all blocks are written. Same group, 20 min at 20 ms: **0 corrections in 1135 readings**, sd 1.2-1.9 ms.
 - Still open: at 2 of 14 starts with 3072 (0 of 12 with 0.6.1) the first reading of Echo dot5b was 293-296 ms off, put right after 4 s. Likely squeezelite itself: until more has been played than its delay (421 ms) it tells the time since the stream began instead.
 
-Not checked: the add-on's fix over a night, music by ear.
+**A night with the fix** (22-23 Dec 2026, 7 h, three Echos, ARS, near-silent station, about 25,000 readings each; a reading against the median of its 8 neighbours):
+
+| | more than 10 ms off | largest | corrections after the start |
+|---|---|---|---|
+| Echo dot5b | 0.2 % | 19 ms | reference |
+| 2-KücheEcho | 0.2 % | 18 ms | 0 |
+| Echo show5a (Show 5) | 5.4 % | 38 ms | 1 (20 ms drift after 2.3 h), 1 dropout |
+
+- No reading was 128 ms off. No player restart, no underrun logged while playing. 2-KücheEcho drifted 10 ms against dot5b in 7 h.
+- Nearly all single readings off are 16 ms behind, one card period (768 frames). On the Show 5 that is 1 in 20 (0.6.1: a wider spread, 5-7 % beyond 10 ms, once 134 ms). Likely the player wakes up a period late there; not proven. With core's threshold of 10 ms it can still cause a correction.
+- 03:00: show5a sent no status for 53 s and was 47 s behind. librespot on the same Echo lost its connection in the same minute, the other two played on: likely its Wi-Fi. ARS restarted it; it started 351 ms late, one skip, in step 5 s after the restart. That is the late start described above, seen a third time.
+- **2-Kueche (Squeezebox Radio) gave no readings.** It played in a trial at 23:29, 185-220 ms ahead, and five pauses 10 s apart changed nothing. After its stop at 23:30:19 it no longer started: `play`, time 0, also alone on the station and with its own station (`waitingToPlay`). Lyrion and ARS log nothing about it. Open: whether the pauses or the stop made it hang.
+
+Not checked: music by ear, the fix on other models.
 
 ## 6. What ARS could adopt
 
