@@ -152,6 +152,7 @@ sub execute          { push @{ $_[0]{calls} }, $_[1] }
 sub isPlaying        { my ($c, $really) = @_; $c->{paused} || $c->{stopped} ? 0 : $really ? !$c->{waiting} : 1 }    # really: not still waiting to play
 sub bufferFullness   { $_[0]{bf} // 0 }    # bytes of the stream in the player's buffer
 sub isStopped        { $_[0]{stopped} }
+sub isPaused         { $_[0]{paused} }
 sub power            { $_[0]{power} // 1 }
 sub streamingSong    { $_[0]{streamingSong} }
 sub controller       { $_[0]{controller} ||= bless {}, 'FakeLyrion::Controller' }
