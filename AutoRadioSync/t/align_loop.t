@@ -634,4 +634,29 @@ subtest 'a join without the data to start on time is not learnt from (#41)' => s
 	cmp_ok abs(lead($s1, $s2) - 1.3), '<', 0.005, 'bridge not learnt: 1.3 s again';
 };
 
+# core stops a player that joins a sync group, but leaves its old stream open
+subtest 'a player a sync group takes from the relay is left to the group' => sub {
+	for my $took (qw(p ref)) {
+		my ($ref, $p, undef, $s2) = pair();
+		my ($gone, $left) = $took eq 'p' ? ($p, $ref) : ($ref, $p);
+		my $station = $s2->{station};
+		report($ref, 20.0);
+		report($p, 20.0 - $s2->{startSec} - 15);    # the group plays elsewhere: seconds off
+		$gone->{synced} = $gone->{paused} = 1;
+		Plugins::AutoRadioSync::Plugin::_tick();
+		ok $station->{listeners}{ $gone->id }, "$took: a paused group is not looked at: it joins the others when it plays again";
+		$gone->{paused} = 0;
+		Plugins::AutoRadioSync::Plugin::_tick() for 1 .. 8;
+		is_deeply $_->{calls}, [], "$took: no correction of " . $_->name for $gone, $left;
+		is_deeply [keys %{ $station->{listeners} }], [$left->id], 'only the other one is on the relay';
+	}
+};
+
+subtest 'a sync group that took a player and stopped does not keep the station open' => sub {
+	my (undef, $p, undef, $s2) = pair();
+	$p->{synced} = $p->{stopped} = 1;
+	Plugins::AutoRadioSync::Plugin::_tick();
+	ok !$s2->{station}{listeners}{ $p->id }, 'released';
+};
+
 done_testing;

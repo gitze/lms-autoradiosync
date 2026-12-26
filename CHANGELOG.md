@@ -5,6 +5,7 @@
 ### Fixed
 
 - **No second round of ads:** some stations play an ad to every new listener, for example The Christmas Channel. When a second player tuned in to such a station, the first one heard the ad again, and once more when the second one left. Now it plays on and gets in step once the ad is over on the second player; when it is left alone, it stays on the plugin's stream. This works for stations that mark their ads in the stream (AdsWizz).
+- **A group can take over a playing player:** when a sync group or a group player (Groups plugin) took over a player that was playing in step with others through the plugin, that player went quiet for about a second every 5 to 8 seconds, as long as the others played on. Now the plugin leaves it to the group.
 
 ## 1.1.0
 

@@ -631,6 +631,20 @@ Sync groups (spike1 + extra3) and a Groups player beside two relay players (spik
 - The Groups player is 3.3 s ahead because the relay was still open from the case before: a newcomer joins at its oldest listener's position.
 - The settings page lists only players the relay can serve; the Groups player and the UPnP bridge are not there.
 
+A group takes a player that plays on the relay (2026-12-26, `./groups.sh <tag> <group player id> take`, Lyrion 9.1.1, one run each on 1.1.0 and 1.1.1b1, same result; then two with the fix). spike2 and extra4 stay on the relay. Expected: a group in use wins, the plugin neither lists nor corrects its players.
+
+| Case | 1.1.0, 1.1.1b1 | Fixed |
+|---|---|---|
+| f: spike1 on the relay, extra3 of its static group is switched on / off again | ok / ok, back in sync with spike2 | same |
+| g: extra3 plays another station and takes spike1 into its sync group | **FAIL** | ok |
+| e: the Groups player starts and takes spike1; spike1 pauses and resumes the group | **FAIL** | ok |
+| e: the Groups player stops or pauses, spike1 plays the station on its own | ok, in sync with spike2 | same |
+| e: the paused Groups player resumes and takes spike1 back | **FAIL** | ok |
+
+- FAIL: spike1 plays with the group, but the plugin still lists it and restarts it as out of step: 1.2 to 1.4 s of silence every 5 to 8 s, 30 (1.1.0) and 35 (1.1.1b1) restarts in all.
+- Cause: core stops the player it takes, but does not close its old relay stream (`StreamingController::sync` drops the old controller); the station released a listener only on that close. Now `_tick` releases a player that is in an active group. No restarts of spike1 in either run; the takeover itself is one gap of 1.2 to 1.3 s, core's restart. The cases a to d and b ran again too: no restarts there either.
+- `stopall` stops the Groups player first: a member stopped on its own is not taken back while it plays (Groups, unless "greedy").
+
 Other players and plugins, offset spike1/spike2 where two play:
 
 | Case | Plugin on | Plugin off |

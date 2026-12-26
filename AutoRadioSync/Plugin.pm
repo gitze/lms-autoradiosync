@@ -329,6 +329,9 @@ sub _tick {
 	Slim::Utils::Timers::setTimer(undef, $now + TICK, \&_tick);
 
 	for my $station (Plugins::AutoRadioSync::Station->all) {
+		# a sync group took the player from the relay: core stops it but leaves its old stream open (StreamingController::sync
+		# drops the controller that holds it). A paused group rejoins the others when it plays again (_onResume)
+		$_->close for grep { $_->{client}->isSynced(1) && !$_->{client}->isPaused } values %{ $station->{listeners} };
 		my @listeners = values %{ $station->{listeners} };
 		Plugins::AutoRadioSync::HTTP::gather($station) if @listeners;
 		next unless @listeners > 1;
