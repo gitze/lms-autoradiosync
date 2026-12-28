@@ -4,7 +4,7 @@
 		<title lang="EN">AutoRadioSync</title>
 	</details>
 	<plugins>
-		<plugin name="AutoRadioSync" version="1.1.0" minTarget="9.0" maxTarget="9.*">
+		<plugin name="AutoRadioSync" version="1.1.1" minTarget="9.0" maxTarget="9.*">
 			<title lang="EN">Auto Radio Sync</title>
 			<title lang="DE">Auto-Radio-Sync</title>
 			<desc lang="EN">Players playing the same radio station play in sync automatically. Pause, stop, volume and station changes stay per player.</desc>
@@ -13,8 +13,8 @@
 			<creator>gitze</creator>
 			<link>https://forums.lyrion.org/forum/user-forums/3rd-party-software/1847374-announce-autoradiosync-%E2%80%93-players-on-the-same-station-play-in-sync-without-grouping</link>
 			<!-- version, url and sha are set by .github/workflows/release.yml on each release tag -->
-			<url>https://github.com/gitze/lms-autoradiosync/releases/download/v1.1.0/AutoRadioSync-1.1.0.zip</url>
-			<sha>047fa3f5fb0e0c53b7ae6ba01194db25d8af329a</sha>
+			<url>https://github.com/gitze/lms-autoradiosync/releases/download/v1.1.1/AutoRadioSync-1.1.1.zip</url>
+			<sha>d8a92fb9d99956678312e71977cf0a5617df8ccc</sha>
 		</plugin>
 	</plugins>
 </extensions>
