@@ -1,5 +1,9 @@
 # AutoRadioSync
 
+## Language
+
+Everything in this repository is written in English: code, names of files, scripts, functions, variables and tests, comments, log messages, docs, commit messages, branch names, and GitHub issues and pull requests. The only exceptions are the translations for users (`DE` and other languages in `AutoRadioSync/strings.txt`, `lang` entries in `repo.xml` and `repo-beta.xml`).
+
 ## Agent skills
 
 ### Issue tracker
